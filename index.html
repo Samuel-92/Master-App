@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e1730">
+<title>Master App</title>
+<style>
+  :root {
+    --fondo: #0e1730; --tarjeta: #1b2742; --tarjeta-2: #243252; --linea: #31405f;
+    --tinta: #f1f5fc; --suave: #a7b4cc; --azul: #7db0ff; --boton: linear-gradient(100deg, #2b6de0, #6b55d3);
+    --verde: #1f7a43; --verde-t: #7fe0a3; --ambar: #8a5200; --ambar-t: #ffca7a; --gris: #4b5a76; --rojo-t: #ffa59c;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; background: var(--fondo); }
+  body {
+    margin: 0; min-height: 100dvh; color: var(--tinta);
+    font: 16px/1.45 system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
+    background: radial-gradient(90% 420px at 100% 0, #14394a 0, transparent 70%), radial-gradient(90% 480px at 0 100%, #2b2458 0, transparent 70%), var(--fondo);
+    background-attachment: fixed;
+  }
+  h1, h2, h3, p, dl, dd, ol { margin: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--azul); }
+  svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+  .suave { color: var(--suave); }
+
+  /* Estructura */
+  main { max-width: 1040px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom)); }
+  main:focus { outline: none; }
+  .vista { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+  .vista > section { display: grid; gap: 11px; grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
+  h2 { font-size: 17px; font-weight: 650; }
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 14px; }
+  #menu {
+    position: fixed; inset: auto 0 0; z-index: 2; display: flex; justify-content: space-around;
+    background: #1a2540; border-top: 1px solid var(--linea); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  #menu a { flex: 1; max-width: 150px; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 3px; color: var(--suave); text-decoration: none; font-size: 12px; border-radius: 10px; }
+  #menu a[aria-current] { color: var(--azul); font-weight: 600; }
+
+  .boton {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px;
+    border-radius: 10px; border: 1px solid var(--linea); background: var(--tarjeta-2); color: var(--tinta); font-weight: 600; text-decoration: none;
+  }
+  .boton.principal { background: var(--boton); border-color: transparent; color: #fff; }
+  .boton.peligro { color: var(--rojo-t); }
+  .boton.plano { background: none; border-color: transparent; padding-inline: 10px; }
+  .boton:hover { filter: brightness(1.1); }
+  .boton:disabled { opacity: .55; cursor: default; }
+  .redondo { position: relative; width: 46px; height: 46px; padding: 0; border: 0; background: none; border-radius: 12px; display: grid; place-items: center; flex: none; }
+  .redondo b { position: absolute; top: 3px; right: 2px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #c93b34; font-size: 12px; line-height: 19px; text-align: center; }
+
+  /* Inicio */
+  .saludo { display: flex; align-items: center; gap: 12px; }
+  .saludo > div { flex: 1; min-width: 0; }
+  .saludo h1 { font-size: 21px; }
+  .saludo p { font-size: 15px; color: var(--suave); }
+  #avatar { width: 46px; height: 46px; border-radius: 50%; background: var(--boton); display: grid; place-items: center; font-weight: 700; font-size: 19px; overflow: hidden; flex: none; }
+  #avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .buscador { position: relative; }
+  .buscador svg { position: absolute; left: 13px; top: 13px; color: var(--suave); pointer-events: none; }
+  .buscador input { padding-left: 44px; }
+  input, select, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--linea); background: var(--tarjeta-2); font-size: 16px; }
+  ::placeholder { color: var(--suave); opacity: 1; }
+  .aviso { padding: 13px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 15px; }
+  .aviso p { flex: 1 1 200px; }
+  .aviso .boton { min-height: 42px; padding-inline: 14px; }
+  .segmentos { display: flex; padding: 4px; gap: 2px; }
+  .segmentos button { flex: 1 1 auto; min-height: 42px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--suave); font-size: 15px; }
+  .segmentos button[aria-pressed="true"] { background: #4a5a7c; color: #fff; font-weight: 600; }
+  .rapidas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .rapidas button { min-height: 74px; padding: 8px 2px; display: grid; justify-items: center; align-content: center; gap: 6px; font-size: 13px; }
+  .rapidas svg { color: var(--azul); }
+  .resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .resumen button { hyphens: auto; overflow-wrap: anywhere; padding: 11px 9px; text-align: left; display: grid; gap: 4px; align-content: start; font-size: 13px; line-height: 1.25; }
+  .resumen b { font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .resumen i { height: 5px; border-radius: 3px; background: #3b4a6a; overflow: hidden; margin-top: 5px; }
+  .resumen i::before { content: ""; display: block; height: 100%; width: var(--p); background: var(--k); border-radius: 3px; }
+  .lanzador { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px; }
+  .lanzador a { hyphens: auto; padding: 12px 1px 10px; display: grid; justify-items: center; align-content: start; gap: 8px; color: inherit; text-decoration: none; font-size: 13px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+  .lanzador a:hover, .rapidas button:hover, .resumen button:hover { background: var(--tarjeta-2); }
+  .icono { width: 44px; height: 44px; border-radius: 11px; background: var(--c); color: #fff; display: grid; place-items: center; overflow: hidden; flex: none; }
+  .icono svg { width: 26px; height: 26px; }
+  .icono img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+  .apagada .icono { filter: grayscale(1); opacity: .6; }
+  .vacio { padding: 34px 20px; text-align: center; display: grid; gap: 14px; justify-items: center; color: var(--suave); }
+
+  /* Explorar */
+  .fila { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin-inline: -16px; padding: 3px 16px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; min-height: 42px; padding: 0 16px; border-radius: 21px; border: 1px solid var(--linea); background: var(--tarjeta); font-size: 15px; }
+  .chips button[aria-pressed="true"] { background: #2b67d1; border-color: #2b67d1; color: #fff; font-weight: 600; }
+  .catalogo { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+  .modulo { padding: 13px; display: flex; flex-direction: column; gap: 11px; }
+  .modulo .alto { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 6px 4px; }
+  .modulo .icono { width: 42px; height: 42px; }
+  .modulo .marca { font-size: 12px; padding: 3px 6px; }
+  .modulo .ver { background: none; border: 0; padding: 0; text-align: left; flex: 1; display: grid; align-content: start; gap: 3px; border-radius: 6px; }
+  .modulo .ver strong { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+  .modulo .ver span { font-size: 14px; line-height: 1.35; color: var(--suave); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .modulo .boton { min-height: 42px; padding: 0 8px; font-size: 15px; }
+  .marca { font-size: 13px; line-height: 1.3; font-weight: 600; padding: 3px 9px; border-radius: 11px; color: #fff; }
+  .marca.activa { background: var(--verde); } .marca.mantenimiento { background: var(--ambar); } .marca.inactiva { background: var(--gris); } .marca.vence { background: #9c2f29; }
+  .interruptor { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; min-height: 46px; cursor: pointer; }
+  .interruptor input { appearance: none; width: 50px; min-height: 30px; height: 30px; margin: 0; padding: 0; border-radius: 15px; background: #4a5a7c; border: 0; position: relative; cursor: pointer; flex: none; }
+  .interruptor input::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .interruptor input:checked { background: #2f74e0; }
+  .interruptor input:checked::before { transform: translateX(20px); }
+
+  /* Módulo */
+  .cabecera { display: flex; align-items: center; gap: 12px; }
+  .cabecera > div { flex: 1; min-width: 0; }
+  .cabecera h1 { font-size: 22px; overflow-wrap: anywhere; }
+  .cabecera .icono { width: 52px; height: 52px; border-radius: 13px; }
+  .volver { margin-left: -10px; }
+  .acceso { padding: 16px; display: grid; gap: 14px; }
+  .acceso p { overflow-wrap: anywhere; font-size: 17px; font-weight: 600; }
+  .acceso .fila > .principal { flex: 1; }
+  .datos { padding: 4px 16px; }
+  .datos > div { padding: 12px 0; display: grid; grid-template-columns: minmax(110px, 36%) 1fr; gap: 12px; font-size: 15px; }
+  .datos > div + div { border-top: 1px solid var(--linea); }
+  dt { color: var(--suave); } dd { overflow-wrap: anywhere; font-weight: 500; }
+  dd .marca { display: inline-block; margin-top: 5px; }
+  .notas { padding: 14px 16px; white-space: pre-line; overflow-wrap: anywhere; }
+
+  /* Configuración */
+  #vista-ajustes { max-width: 640px; }
+  .bloque { padding: 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .bloque .botones { display: flex; flex-wrap: wrap; gap: 10px; }
+  .bloque .botones .boton { flex: 1 1 130px; }
+  .conexion { display: flex; gap: 12px; align-items: center; }
+  .conexion > span { width: 13px; height: 13px; border-radius: 50%; background: var(--suave); flex: none; }
+  .conexion.lista > span { background: var(--verde-t); } .conexion.espera > span { background: var(--ambar-t); } .conexion.error > span { background: var(--rojo-t); }
+  .conexion div { min-width: 0; overflow-wrap: anywhere; }
+  .conexion p { color: var(--suave); font-size: 15px; }
+  .fallo { color: var(--rojo-t); font-size: 15px; }
+  .codigo { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; min-height: 150px; resize: vertical; }
+  #texto-config { min-height: 186px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--azul); padding: 8px 0; }
+  .pasos { padding: 6px 0 14px 22px; display: grid; gap: 9px; font-size: 15px; }
+  pre { margin: 0 0 12px; padding: 12px; border-radius: 10px; background: #0c1428; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; }
+
+  .estado-copia { display: grid; gap: 3px; font-size: 15px; }
+  .estado-copia strong { font-size: 16px; }
+  .archivos { list-style: none; margin: 0; padding: 0; }
+  .archivos li { display: flex; align-items: center; gap: 2px; border-top: 1px solid var(--linea); padding: 7px 0; font-size: 15px; }
+  .archivos li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+  .archivos span { color: var(--suave); font-size: 14px; }
+
+  .respaldos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; }
+  .respaldo { padding: 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .respaldo h3 { font-size: 17px; overflow-wrap: anywhere; }
+  .respaldo .pieza { display: grid; gap: 9px; border-top: 1px solid var(--linea); padding-top: 13px; }
+  .respaldo .pieza p { font-size: 14px; color: var(--suave); overflow-wrap: anywhere; }
+  .respaldo .pieza p.falta { color: var(--ambar-t); }
+  .botones { display: flex; flex-wrap: wrap; gap: 10px; }
+  .botones .boton { flex: 1 1 120px; padding-inline: 10px; }
+  input[type=file] { padding: 7px; font-size: 15px; color: var(--suave); }
+  input[type=file]::file-selector-button { font: inherit; font-weight: 600; color: var(--tinta); background: #3b4a6a; border: 0; border-radius: 7px; min-height: 34px; padding: 0 12px; margin-right: 10px; }
+
+  /* Diálogos */
+  label { display: grid; gap: 6px; font-size: 15px; font-weight: 600; }
+  label > input, label > select, label > textarea { font-weight: 400; }
+  dialog { width: min(580px, 100vw); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid var(--linea); border-radius: 18px; padding: 0; background: #17223c; color: var(--tinta); }
+  dialog::backdrop { background: rgb(4 8 20 / .7); }
+  dialog h2 { font-size: 21px; padding: 20px 18px 0; }
+  .corto { width: min(420px, calc(100vw - 32px)); }
+  .corto > p { padding: 10px 18px 18px; color: var(--suave); }
+  @media (max-width: 600px) { #ficha, #ficha-copia { margin: auto 0 0; width: 100vw; border-radius: 18px 18px 0 0; } }
+  .campos { display: grid; gap: 16px; padding: 16px 18px 20px; grid-template-columns: minmax(0, 1fr); }
+  .pareja { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-size: 15px; font-weight: 600; padding: 0 0 8px; }
+  .opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; padding: 4px; }
+  .opciones label { position: relative; height: 44px; display: grid; place-items: center; border-radius: 11px; background: var(--c, var(--tarjeta-2)); cursor: pointer; }
+  .opciones input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .opciones label:has(:checked) { box-shadow: 0 0 0 2px #17223c, 0 0 0 4px #fff; }
+  .opciones label:has(:focus-visible) { outline: 3px solid var(--azul); outline-offset: 5px; }
+  .mas { display: grid; gap: 16px; padding-top: 10px; }
+  .ayuda { font-size: 14px; color: var(--suave); font-weight: 400; }
+  .pie { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--linea); background: #17223c; position: sticky; bottom: 0; }
+  .pie .plano { margin-right: auto; margin-left: -10px; }
+  #lista-avisos { list-style: none; margin: 0; padding: 12px 18px 18px; display: grid; gap: 10px; }
+  #lista-avisos button { width: 100%; text-align: left; padding: 12px 14px; }
+
+  #mensaje { position: fixed; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 10px; background: #f1f5fc; color: #111b34; font-size: 15px; font-weight: 500; z-index: 5; }
+
+  @media (min-width: 860px) {
+    body { padding-left: 104px; }
+    main { padding: 32px 32px 48px; }
+    #menu { inset: 0 auto 0 0; width: 104px; flex-direction: column; justify-content: flex-start; gap: 8px; border-top: 0; border-right: 1px solid var(--linea); padding: 28px 8px; }
+    #menu a { flex: none; min-height: 66px; }
+    .lanzador { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+    .catalogo { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+    .chips { margin-inline: 0; padding-inline: 3px; flex-wrap: wrap; }
+    .segmentos, .rapidas, .resumen, #vista-modulo { max-width: 640px; }
+    #mensaje { bottom: 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<svg hidden aria-hidden="true">
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/></symbol>
+  <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-respaldo" viewBox="0 0 24 24"><path d="M4 4h16v5H4zM5.500 9v10a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+  <symbol id="i-basura" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-enlace" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
+  <symbol id="i-abrir" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V5a1 1 0 0 1 1-1h10v1"/></symbol>
+  <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="M4 20l1-4L16.500 4.500a1.800 1.800 0 0 1 2.500 0l.500.500a1.800 1.800 0 0 1 0 2.500L8 19z"/></symbol>
+  <symbol id="i-volver" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-cuadros" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></symbol>
+  <symbol id="i-factura" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+  <symbol id="i-caja" viewBox="0 0 24 24"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></symbol>
+  <symbol id="i-tarjeta" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="i-dinero" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9c-.5-1.200-1.600-1.700-3-1.700-1.700 0-3 .9-3 2.300 0 3.200 6 1.600 6 4.800 0 1.400-1.300 2.300-3 2.300-1.500 0-2.600-.6-3-1.800M12 5.500v13"/></symbol>
+  <symbol id="i-listo" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-maletin" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12.500h18"/></symbol>
+  <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-carrito" viewBox="0 0 24 24"><path d="M3 4h2.500l2 11h10l2-8H6.200"/><circle cx="9" cy="19" r="1.300"/><circle cx="16" cy="19" r="1.300"/></symbol>
+  <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.500c2.200.8 3.500 2.800 3.500 5.500"/></symbol>
+  <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l3.500-4 3 2.500L20 7"/></symbol>
+  <symbol id="i-mensaje" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></symbol>
+  <symbol id="i-carpeta" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2.500h9a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-corazon" viewBox="0 0 24 24"><path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 3.500-2.500 6.500-8.500 11z"/></symbol>
+</svg>
+
+<nav id="menu" aria-label="Principal">
+  <a href="#inicio"><svg aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</a>
+  <a href="#explorar"><svg aria-hidden="true"><use href="#i-buscar"/></svg>Explorar</a>
+  <a href="#respaldos"><svg aria-hidden="true"><use href="#i-respaldo"/></svg>Respaldos</a>
+  <a href="#ajustes"><svg aria-hidden="true"><use href="#i-ajustes"/></svg>Configuración</a>
+</nav>
+
+<main tabindex="-1">
+  <!-- Inicio -->
+  <div class="vista" id="vista-inicio">
+    <div class="saludo">
+      <span id="avatar" aria-hidden="true"></span>
+      <div><h1>Master App</h1><p>Tu centro de aplicaciones</p></div>
+      <button class="redondo" id="campana" type="button"><svg aria-hidden="true"><use href="#i-campana"/></svg><b id="cuenta-avisos" hidden></b></button>
+    </div>
+    <div class="tarjeta aviso" id="aviso" hidden><p id="aviso-texto"></p><button class="boton" id="aviso-boton" type="button"></button></div>
+    <div class="buscador"><svg aria-hidden="true"><use href="#i-buscar"/></svg><input id="buscar" type="search" placeholder="Buscar mini-apps" aria-label="Buscar mini-apps"></div>
+    <section><h2>Modos de uso</h2><div class="tarjeta segmentos" id="modos" role="group" aria-label="Modo de uso"></div></section>
+    <section><h2>Acciones rápidas</h2>
+      <div class="rapidas">
+        <button class="tarjeta" data-accion="agregar" type="button"><svg aria-hidden="true"><use href="#i-mas"/></svg>Agregar</button>
+        <button class="tarjeta" data-accion="gestionar" type="button"><svg aria-hidden="true"><use href="#i-cuadros"/></svg>Gestionar</button>
+        <button class="tarjeta" data-accion="respaldar" type="button"><svg aria-hidden="true"><use href="#i-respaldo"/></svg>Respaldos</button>
+        <button class="tarjeta" data-accion="conexion" type="button"><svg aria-hidden="true"><use href="#i-enlace"/></svg>Conexión</button>
+      </div>
+    </section>
+    <div class="resumen" id="resumen"></div>
+    <section><h2>Mini-apps</h2><div id="lanzador"></div></section>
+  </div>
+
+  <!-- Explorar -->
+  <div class="vista" id="vista-explorar" hidden>
+    <div class="fila"><h1>Explorar</h1><button class="boton principal" data-accion="agregar" type="button"><svg aria-hidden="true"><use href="#i-mas"/></svg>Agregar</button></div>
+    <section><h2>Categorías</h2><div class="chips" id="categorias" role="group" aria-label="Filtrar por categoría"></div></section>
+    <section><h2>Estado</h2><div class="chips" id="estados" role="group" aria-label="Filtrar por estado"></div></section>
+    <section>
+      <div class="fila"><h2 id="titulo-catalogo"></h2><label class="interruptor">Gestionar <input type="checkbox" role="switch" id="gestionar"></label></div>
+      <div id="catalogo"></div>
+    </section>
+  </div>
+
+  <!-- Módulo -->
+  <div class="vista" id="vista-modulo" hidden></div>
+
+  <!-- Respaldos -->
+  <div class="vista" id="vista-respaldos" hidden>
+    <h1>Respaldos</h1>
+    <p class="suave" id="intro-respaldos">Guarda aquí el index original y el JSON para restaurar de cada app.</p>
+    <div id="lista-respaldos"></div>
+    <section id="seccion-copias"><h2>Copias automáticas</h2>
+      <div class="tarjeta bloque">
+        <p class="suave">Dos veces por semana, Master App guarda una copia JSON de cada app que hayas configurado. La copia se hace al abrir Master App ese día o, si no la abres, la próxima vez que entres.</p>
+        <div class="pareja">
+          <label>Primer día <select id="dia-0"></select></label>
+          <label>Segundo día <select id="dia-1"></select></label>
+        </div>
+        <button class="boton" id="copiar-todas" type="button">Hacer todas las copias ahora</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Configuración -->
+  <div class="vista" id="vista-ajustes" hidden>
+    <h1>Configuración</h1>
+    <section><h2>Conexión a Firebase</h2>
+      <div class="tarjeta bloque">
+        <div class="conexion" id="conexion" role="status"><span></span><div><strong id="cx-titulo"></strong><p id="cx-texto"></p></div></div>
+        <form id="form-config" class="bloque" style="padding:0" novalidate>
+          <label>Pega tu firebaseConfig
+            <textarea id="texto-config" class="codigo" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  appId: "..."
+};'></textarea>
+          </label>
+          <p class="fallo" id="fallo-config" role="alert" hidden></p>
+          <div class="botones">
+            <button class="boton" id="cancelar-config" type="button" hidden>Cancelar</button>
+            <button class="boton principal" id="conectar" type="submit">Conectar</button>
+          </div>
+        </form>
+        <div class="botones" id="acciones-config" hidden>
+          <button class="boton" id="cambiar-config" type="button">Cambiar</button>
+          <button class="boton peligro" id="desconectar" type="button">Desconectar</button>
+        </div>
+        <details>
+          <summary>Cómo obtener estos datos</summary>
+          <ol class="pasos">
+            <li>En la <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">consola de Firebase</a>, crea un proyecto o abre uno.</li>
+            <li>En Configuración del proyecto, baja hasta «Tus apps», registra una app web y copia el bloque firebaseConfig.</li>
+            <li>En Authentication, activa el acceso con correo y contraseña, con Google o ambos.</li>
+            <li>En Firestore, crea la base de datos y publica estas reglas. Si el proyecto ya tiene reglas, agrega solo el bloque «match /usuarios».</li>
+          </ol>
+          <pre id="reglas"></pre>
+          <button class="boton" id="copiar-reglas" type="button"><svg aria-hidden="true"><use href="#i-copiar"/></svg>Copiar reglas</button>
+        </details>
+      </div>
+    </section>
+
+    <section id="seccion-cuenta" hidden><h2>Cuenta</h2>
+      <div class="tarjeta bloque">
+        <form id="form-acceso" class="bloque" style="padding:0" novalidate>
+          <p class="suave">Inicia sesión para guardar tus aplicaciones en Firebase.</p>
+          <button class="boton" id="entrar-google" type="button">Entrar con Google</button>
+          <label>Correo <input id="correo" type="email" autocomplete="username" autocapitalize="none"></label>
+          <label>Contraseña <input id="clave" type="password" autocomplete="current-password"></label>
+          <p class="fallo" id="fallo-acceso" role="alert" hidden></p>
+          <div class="botones">
+            <button class="boton" id="crear-cuenta" type="button">Crear cuenta</button>
+            <button class="boton principal" type="submit">Entrar</button>
+          </div>
+          <button class="boton plano" id="olvide" type="button">Olvidé mi contraseña</button>
+        </form>
+        <div class="fila" id="con-sesion" hidden><p id="correo-sesion" style="overflow-wrap:anywhere;min-width:0"></p><button class="boton" id="salir" type="button">Salir</button></div>
+      </div>
+    </section>
+
+    <section><h2>Catálogo</h2>
+      <div class="tarjeta bloque">
+        <p class="suave" id="donde-guarda"></p>
+        <div class="botones" id="caja-subir" hidden><button class="boton principal" id="subir" type="button"></button></div>
+        <div class="botones">
+          <button class="boton" id="descargar-catalogo" type="button">Descargar</button>
+          <button class="boton" id="restaurar" type="button">Restaurar</button>
+        </div>
+        <input type="file" id="archivo" hidden>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="ficha" aria-labelledby="titulo-ficha">
+  <h2 id="titulo-ficha"></h2>
+  <form id="formulario" novalidate>
+    <div class="campos">
+      <label>Nombre <input name="nombre" maxlength="80" autocomplete="off"></label>
+      <label>URL <input name="url" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://miapp.web.app"></label>
+      <label>Descripción <input name="descripcion" maxlength="200" autocomplete="off"></label>
+      <div class="pareja">
+        <label>Categoría <input name="categoria" maxlength="40" list="sugeridas" autocomplete="off" placeholder="Finanzas"></label>
+        <label>Modo de uso
+          <select name="modo"><option value="">Ninguno</option><option value="personal">Personal</option><option value="trabajo">Trabajo</option><option value="viajes">Viajes</option></select>
+        </label>
+      </div>
+      <datalist id="sugeridas"></datalist>
+      <label>Estado
+        <select name="estado"><option value="activa">Activa</option><option value="mantenimiento">En mantenimiento</option><option value="inactiva">Inactiva</option></select>
+      </label>
+      <fieldset><legend>Ícono</legend><div class="opciones" id="opciones-icono"></div></fieldset>
+      <fieldset><legend>Color</legend><div class="opciones" id="opciones-color"></div></fieldset>
+      <label>Index original <input type="file" id="f-index"><span class="ayuda" id="ayuda-index"></span></label>
+      <label>JSON para restaurar <input type="file" id="f-json"><span class="ayuda" id="ayuda-json"></span></label>
+      <details id="mas-detalles">
+        <summary>Logo y datos técnicos (opcional)</summary>
+        <div class="mas">
+          <label>URL del logo <input name="icono" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://miapp.web.app/logo.png"><span class="ayuda">Una imagen cuadrada. Reemplaza al ícono.</span></label>
+          <label>URL de pruebas <input name="urlPruebas" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+          <label>ID del proyecto de Firebase <input name="proyectoFirebase" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="mi-proyecto-1234"><span class="ayuda">El de esa aplicación. Crea un acceso directo a su consola.</span></label>
+          <label>Repositorio <input name="repositorio" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://github.com/..."></label>
+          <div class="pareja">
+            <label>Alojamiento <input name="alojamiento" autocomplete="off" placeholder="Firebase Hosting"></label>
+            <label>Costo <input name="costo" autocomplete="off" placeholder="12 USD al año"></label>
+            <label>Vence el dominio <input name="venceDominio" type="date"></label>
+            <label>Vence el alojamiento <input name="venceAlojamiento" type="date"></label>
+          </div>
+          <label>Responsable <input name="responsable" autocomplete="off"></label>
+          <label>Notas <textarea name="notas" rows="3" maxlength="2000"></textarea><span class="ayuda">No escribas contraseñas ni claves aquí.</span></label>
+        </div>
+      </details>
+    </div>
+    <div class="pie">
+      <button class="boton peligro plano" id="eliminar" type="button">Eliminar</button>
+      <button class="boton" id="cancelar" type="button">Cancelar</button>
+      <button class="boton principal" type="submit" id="guardar-ficha">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ficha-copia" aria-labelledby="titulo-copia">
+  <h2 id="titulo-copia"></h2>
+  <form id="form-copia" novalidate>
+    <div class="campos">
+      <label class="interruptor" style="justify-content:space-between">Copia automática <input type="checkbox" role="switch" id="cp-activo"></label>
+      <button class="boton" id="cp-detectar" type="button">Detectar desde el index guardado</button>
+      <label>firebaseConfig de esta app
+        <textarea class="codigo" id="cp-config" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="const firebaseConfig = { ... };"></textarea>
+      </label>
+      <label>Base de datos
+        <select id="cp-tipo"><option value="firestore">Firestore</option><option value="rtdb">Realtime Database</option></select>
+      </label>
+      <label>Qué copiar, una ruta por línea
+        <textarea class="codigo" id="cp-rutas" style="min-height:104px" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="clientes&#10;usuarios/{uid}/gastos"></textarea>
+        <span class="ayuda" id="cp-ayuda"></span>
+      </label>
+      <fieldset><legend>Cuenta de esta app en este dispositivo</legend>
+        <div class="bloque" style="padding:0">
+          <p class="ayuda" id="cp-sesion"></p>
+          <div class="bloque" style="padding:0" id="cp-acceso">
+            <button class="boton" id="cp-google" type="button">Entrar con Google</button>
+            <label>Correo <input id="cp-correo" type="email" autocomplete="off" autocapitalize="none"></label>
+            <label>Contraseña <input id="cp-clave" type="password" autocomplete="off"></label>
+            <button class="boton" id="cp-entrar" type="button">Entrar con correo</button>
+          </div>
+          <button class="boton" id="cp-salir" type="button" hidden>Salir de esta cuenta</button>
+        </div>
+      </fieldset>
+      <p class="fallo" id="cp-fallo" role="alert" hidden></p>
+    </div>
+    <div class="pie">
+      <button class="boton" id="cp-cancelar" type="button">Cancelar</button>
+      <button class="boton principal" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<input type="file" id="archivo-index" hidden>
+<input type="file" id="archivo-json" hidden>
+
+<dialog id="confirmar" class="corto" aria-labelledby="titulo-confirmar">
+  <h2 id="titulo-confirmar"></h2><p id="texto-confirmar"></p>
+  <div class="pie"><button class="boton" id="conf-no" type="button">Cancelar</button><button class="boton peligro" id="conf-si" type="button"></button></div>
+</dialog>
+
+<dialog id="avisos" class="corto" aria-labelledby="titulo-avisos">
+  <h2 id="titulo-avisos">Avisos</h2><ul id="lista-avisos"></ul>
+  <div class="pie"><button class="boton" id="cerrar-avisos" type="button">Cerrar</button></div>
+</dialog>
+
+<div id="mensaje" role="status" hidden></div>
+
+<script type="module">
+const SDK = "https://www.gstatic.com/firebasejs/12.0.0";
+const DIAS_AVISO = 30;
+const ESTADOS = { activa: "Activa", mantenimiento: "Mantenimiento", inactiva: "Inactiva" };
+const MODOS = { "": "Todo", personal: "Personal", trabajo: "Trabajo", viajes: "Viajes" };
+const COLORES = { Verde: "#25894c", Naranja: "#c27710", Rojo: "#cf433e", Azul: "#2f74e0", Morado: "#7a52c9", Turquesa: "#148591", Rosado: "#c43f7c", Gris: "#5f6d84" };
+const ICONOS = { cuadros: "Cuadros", factura: "Factura", caja: "Caja", tarjeta: "Tarjeta", dinero: "Dinero", listo: "Tarea", lapiz: "Nota", maletin: "Negocio",
+  calendario: "Calendario", reloj: "Reloj", carrito: "Ventas", personas: "Personas", grafico: "Gráfico", mensaje: "Mensajes", carpeta: "Archivos", corazon: "Salud" };
+const SUGERIDAS = ["Productividad", "Finanzas", "Negocio", "Utilidades"];
+const CAMPOS = ["nombre", "url", "descripcion", "categoria", "modo", "estado", "dibujo", "color", "icono", "urlPruebas", "proyectoFirebase",
+  "repositorio", "alojamiento", "costo", "venceDominio", "venceAlojamiento", "responsable", "notas"];
+const REGLAS = `rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cada cuenta ve y edita solo su catálogo, archivos y copias.
+    match /usuarios/{uid}/{documento=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+  }
+}`;
+
+const $ = id => document.getElementById(id);
+const formulario = $("formulario");
+
+/* ---------- Utilidades ---------- */
+class Aviso extends Error {}  // errores con un mensaje listo para mostrar
+function crear(etiqueta, props = {}, ...hijos) {
+  const { foco, ...resto } = props;
+  const n = Object.assign(document.createElement(etiqueta), resto);
+  if (foco) n.dataset.foco = foco;
+  n.append(...hijos.filter(Boolean));
+  return n;
+}
+function dibujo(nombre) {
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
+  s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + nombre);
+  s.append(u);
+  return s;
+}
+let reloj;
+function avisar(texto) {
+  $("mensaje").textContent = texto;
+  $("mensaje").hidden = false;
+  clearTimeout(reloj);
+  reloj = setTimeout(() => { $("mensaje").hidden = true; }, 4500);
+}
+function mostrarFallo(id, texto) { $(id).textContent = texto; $(id).hidden = !texto; }
+// El navegador puede bloquear el almacenamiento (vista previa, modo privado).
+const memoria = {
+  leer(clave) { try { return JSON.parse(localStorage.getItem("masterapp." + clave)); } catch { return null; } },
+  guardar(clave, valor) {
+    try {
+      if (valor === null) localStorage.removeItem("masterapp." + clave);
+      else localStorage.setItem("masterapp." + clave, JSON.stringify(valor));
+      return true;
+    } catch { return false; }
+  }
+};
+// Devuelve la URL completa, "" si está vacía o null si no es válida.
+function normalizarUrl(valor) {
+  const v = String(valor || "").trim();
+  if (!v) return "";
+  try {
+    const u = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(v) ? v : "https://" + v);
+    return /^https?:$/.test(u.protocol) && (u.hostname === "localhost" || u.hostname.includes(".")) ? u.href : null;
+  } catch { return null; }
+}
+const corta = url => (url || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+const sinTildes = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const colorDe = a => /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : COLORES.Azul;
+const estadoDe = a => ESTADOS[a.estado] ? a.estado : "activa";
+function fecha(valor) { const [a, m, d] = valor.split("-").map(Number); return new Date(a, m - 1, d); }
+function plazo(valor) {
+  if (!valor) return "";
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const dias = Math.round((fecha(valor) - hoy) / 864e5);
+  if (!(dias <= DIAS_AVISO)) return "";
+  if (dias < 0) return `venció hace ${-dias} ${dias === -1 ? "día" : "días"}`;
+  return dias === 0 ? "vence hoy" : `vence en ${dias} ${dias === 1 ? "día" : "días"}`;
+}
+function enlace(url, texto) {
+  const segura = normalizarUrl(url);
+  return segura ? crear("a", { href: segura, target: "_blank", rel: "noopener noreferrer", textContent: texto || corta(segura) }) : document.createTextNode(url);
+}
+function icono(a) {
+  const caja = crear("span", { className: "icono" });
+  caja.style.setProperty("--c", colorDe(a));
+  caja.setAttribute("aria-hidden", "true");
+  const base = () => ICONOS[a.dibujo] ? dibujo(a.dibujo) : crear("b", { textContent: [...(a.nombre || "?")][0].toUpperCase(), style: "font-size:21px" });
+  const logo = normalizarUrl(a.icono);
+  if (logo) {
+    const img = crear("img", { alt: "", referrerPolicy: "no-referrer" });
+    img.onerror = () => caja.replaceChildren(base());
+    img.src = logo;
+    caja.append(img);
+  } else caja.append(base());
+  return caja;
+}
+async function copiar(texto, listo) {
+  try { await navigator.clipboard.writeText(texto); avisar(listo); }
+  catch { avisar("Este navegador no permitió copiar."); }
+}
+let alConfirmar = null;
+function confirmar(titulo, texto, boton, accion) {
+  $("titulo-confirmar").textContent = titulo; $("texto-confirmar").textContent = texto; $("conf-si").textContent = boton;
+  alConfirmar = accion;
+  $("confirmar").showModal();
+}
+$("conf-no").onclick = () => $("confirmar").close();
+$("conf-si").onclick = () => { $("confirmar").close(); alConfirmar?.(); };
+
+/* ---------- Estado ---------- */
+// fase: local | conectando | sin-sesion | cargando | lista | error
+let fase = "local", problema = "", config = null, usuario = null, nube = null, dominioFalta = false;
+let apps = [];
+let vista = "inicio", idModulo = null, modo = "", categoria = "", estadoFiltro = "", editando = null, cambiandoConfig = false;
+
+/* ---------- Guardado en este dispositivo ---------- */
+let locales = memoria.leer("apps");
+if (!Array.isArray(locales)) locales = [];
+const enDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+let ejemplos = memoria.leer("sinEjemplos") ? [] : [
+  { id: "ej1", nombre: "Facturación", url: "https://example.com/", descripcion: "App de ejemplo", categoria: "Finanzas", modo: "trabajo", estado: "activa", dibujo: "factura", color: COLORES.Verde, alojamiento: "Firebase Hosting", costo: "12 USD al año", venceDominio: enDias(12), venceAlojamiento: enDias(210) },
+  { id: "ej2", nombre: "Inventario", url: "https://example.org/", descripcion: "App de ejemplo", categoria: "Negocio", modo: "trabajo", estado: "mantenimiento", dibujo: "caja", color: COLORES.Naranja },
+  { id: "ej3", nombre: "Control de gastos", url: "https://example.net/", descripcion: "App de ejemplo", categoria: "Finanzas", modo: "personal", estado: "activa", dibujo: "tarjeta", color: COLORES.Rojo }
+];
+const hayEjemplos = () => fase === "local" && !locales.length && ejemplos.length > 0;
+function guardarLocales() {
+  const ok = memoria.guardar("apps", locales);
+  if (locales.length) { ejemplos = []; memoria.guardar("sinEjemplos", true); }
+  if (!ok) avisar("Este navegador no permite guardar datos: se perderán al cerrar.");
+  refrescarLocal();
+}
+function refrescarLocal() { if (fase === "local") apps = locales.length ? locales : ejemplos; pintar(); }
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const almacenLocal = {
+  async agregar(d, id = nuevoId()) { locales = [...locales, { ...d, id }]; guardarLocales(); },
+  async actualizar(id, d) {
+    if (ejemplos.some(a => a.id === id)) {
+      ejemplos = ejemplos.map(a => a.id === id ? { ...a, ...d } : a); return refrescarLocal();
+    }
+    locales = locales.map(a => a.id === id ? { ...a, ...d } : a);
+    guardarLocales();
+  },
+  async eliminar(id) {
+    if (ejemplos.some(a => a.id === id)) {
+      ejemplos = ejemplos.filter(a => a.id !== id);
+      if (!ejemplos.length) memoria.guardar("sinEjemplos", true);
+      return refrescarLocal();
+    }
+    locales = locales.filter(a => a.id !== id); guardarLocales();
+    for (const x of await enDispositivo.lista(id)) await enDispositivo.quitar(x.id);
+  }
+};
+const almacen = () => fase === "local" ? almacenLocal : fase === "lista" ? nube : null;
+
+function fallo(e) {
+  console.error(e);
+  if (e instanceof Aviso) { avisar(e.message); return; }
+  avisar(e?.code === "permission-denied"
+    ? "Firebase rechazó el cambio. Publica de nuevo las reglas que están en Configuración."
+    : "No se pudo guardar el cambio. Inténtalo de nuevo.");
+}
+
+/* ---------- Conexión a Firebase ---------- */
+const CLAVES = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "databaseURL"];
+// Lee el bloque pegado como texto; nunca lo ejecuta.
+function leerConfig(texto) {
+  if (/private_key|service_account/.test(texto)) throw new Error("Eso es una clave de cuenta de servicio, que es secreta. No la uses aquí: copia el bloque firebaseConfig de tu app web.");
+  const t = texto.replace(/[“”„]/g, '"').replace(/[‘’]/g, "'");
+  const c = {};
+  for (const k of CLAVES) {
+    const m = t.match(new RegExp(`(?:^|[\\s{,"'])${k}["']?\\s*:\\s*["'\`]([^"'\`\\n]+)["'\`]`));
+    if (m) c[k] = m[1].trim();
+  }
+  const faltan = ["apiKey", "projectId", "appId"].filter(k => !c[k]);
+  if (faltan.length) throw new Error(faltan.length === 3
+    ? "No se reconoce el texto. Pega el bloque completo que empieza por «const firebaseConfig»."
+    : "Faltan datos en el bloque: " + faltan.join(", ") + ".");
+  if (!/^[a-z0-9-]+$/.test(c.projectId)) throw new Error("El projectId no es válido. Copia de nuevo el bloque desde Firebase.");
+  c.authDomain ||= c.projectId + ".firebaseapp.com";
+  return c;
+}
+// Pregunta a Firebase si la clave existe y si Authentication está activo.
+async function comprobar(c) {
+  let r, j;
+  try {
+    r = await fetch("https://identitytoolkit.googleapis.com/v1/projects?key=" + encodeURIComponent(c.apiKey));
+    j = await r.json();
+  } catch { return { tipo: "sin-red" }; }
+  if (r.ok) return { tipo: "ok", dominios: j.authorizedDomains || [] };
+  const m = j?.error?.message || "";
+  if (/api key not valid|API_KEY_INVALID/i.test(m)) return { tipo: "clave" };
+  if (/CONFIGURATION_NOT_FOUND/.test(m)) return { tipo: "sin-auth" };
+  return { tipo: "otro" };
+}
+
+let turno = 0, cerrar = null, au = null, auth = null;
+async function cerrarConexion() {
+  vigilarArchivos([]); fsm = base = null; sincronizado = diasListos = false;
+  const c = cerrar; cerrar = null; auth = null; nube = null; usuario = null;
+  if (c) await c().catch(console.error);
+}
+async function conectar(c) {
+  const mio = ++turno;
+  config = c; fase = "conectando"; problema = ""; apps = [];
+  pintar();
+  try {
+    await cerrarConexion();
+    const [ap, moduloAuth, fs] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`), import(`${SDK}/firebase-firestore.js`)]);
+    if (mio !== turno) return;
+    au = moduloAuth;
+    const app = ap.initializeApp(c);
+    auth = au.getAuth(app); auth.languageCode = "es";
+    const db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+    let dejarDatos = null;
+    const dejarAuth = au.onAuthStateChanged(auth, u => {
+      dejarDatos?.(); dejarDatos = null; vigilarArchivos([]); sincronizado = false;
+      if (mio !== turno) return;
+      usuario = u; apps = []; nube = null; problema = "";
+      if ($("ficha").open) $("ficha").close();
+      fase = u ? "cargando" : "sin-sesion";
+      if (u) {
+        $("clave").value = "";
+        fsm = fs; base = db;
+        const col = fs.collection(db, "usuarios", u.uid, "aplicaciones");
+        nube = {
+          agregar: (d, id = nuevoId()) => fs.setDoc(fs.doc(col, id), { ...d, creado: fs.serverTimestamp(), actualizado: fs.serverTimestamp() }),
+          actualizar: (id, d) => fs.updateDoc(fs.doc(col, id), { ...d, actualizado: fs.serverTimestamp() }),
+          async eliminar(id) {
+            const suyos = colArchivos(id);
+            await fs.deleteDoc(fs.doc(col, id));
+            for (const d of (await fs.getDocs(suyos).catch(() => ({ docs: [] }))).docs) await borrarArchivo(d.ref, d.data());
+          },
+          subir(lista) {
+            const lote = fs.writeBatch(db);
+            for (const { id, ...d } of lista) lote.set(fs.doc(col, id), { ...d, creado: fs.serverTimestamp(), actualizado: fs.serverTimestamp() });
+            return lote.commit();
+          }
+        };
+        const refDias = fs.doc(db, "usuarios", u.uid, "ajustes", "copias");
+        const dejarDias = fs.onSnapshot(refDias, d => {
+          const v = d.data()?.dias;
+          dias = Array.isArray(v) && v.length === 2 ? v : [1, 4]; diasListos = true; pintar();
+        }, e => { console.error(e); diasListos = true; });
+        nube.guardarDias = v => fs.setDoc(refDias, { dias: v });
+        const dejarApps = fs.onSnapshot(col, { includeMetadataChanges: true }, foto => {
+          fase = "lista"; problema = "";
+          if (!foto.metadata.fromCache && !sincronizado) { sincronizado = true; setTimeout(revisarCopias, 1500); }
+          if (!foto.docChanges().length && apps.length) return;
+          apps = foto.docs.map(d => ({ ...d.data(), id: d.id }));
+          pintar();
+        }, e => {
+          console.error(e);
+          fase = "error"; apps = [];
+          problema = e.code === "permission-denied" ? "Firebase no permite leer los datos. Publica las reglas de Firestore y vuelve a conectar."
+            : "No se pudieron cargar las aplicaciones. Revisa que Firestore esté creado y tu conexión a internet.";
+          pintar();
+        });
+        dejarDatos = () => { dejarApps(); dejarDias(); };
+      }
+      pintar();
+    });
+    cerrar = async () => { dejarDatos?.(); dejarAuth(); await ap.deleteApp(app); };
+  } catch (e) {
+    console.error(e);
+    if (mio !== turno) return;
+    fase = "error"; problema = "No se pudo cargar Firebase. Revisa tu conexión a internet y vuelve a conectar.";
+    pintar();
+  }
+}
+
+$("form-config").addEventListener("submit", async e => {
+  e.preventDefault();
+  mostrarFallo("fallo-config", "");
+  let c;
+  try { c = leerConfig($("texto-config").value); }
+  catch (error) { mostrarFallo("fallo-config", error.message); return; }
+  $("conectar").disabled = true; $("conectar").textContent = "Comprobando…";
+  const r = await comprobar(c);
+  $("conectar").disabled = false; $("conectar").textContent = "Conectar";
+  if (r.tipo === "clave") { mostrarFallo("fallo-config", "Firebase no reconoce esa apiKey. Copia de nuevo el bloque desde la consola."); return; }
+  if (r.tipo === "sin-auth") { mostrarFallo("fallo-config", "La clave es correcta, pero falta activar Authentication en ese proyecto. Actívalo y vuelve a tocar Conectar."); return; }
+  dominioFalta = r.tipo === "ok" && !r.dominios.some(d => location.hostname === d || location.hostname.endsWith("." + d));
+  cambiandoConfig = false; $("texto-config").value = "";
+  if (!memoria.guardar("firebase", c)) avisar("Conectado, pero este navegador no permite recordar la conexión.");
+  else avisar(r.tipo === "sin-red" ? "Conexión guardada. No se pudo comprobar por falta de red." : "Conexión guardada");
+  await conectar(c);
+});
+$("cambiar-config").onclick = () => {
+  cambiandoConfig = true;
+  $("texto-config").value = "const firebaseConfig = " + JSON.stringify(config, null, 2) + ";";
+  pintar(); $("texto-config").focus();
+};
+$("cancelar-config").onclick = () => { cambiandoConfig = false; $("texto-config").value = ""; mostrarFallo("fallo-config", ""); pintar(); };
+$("desconectar").onclick = () => confirmar("¿Desconectar Firebase?", "Tus aplicaciones siguen guardadas en Firebase. Las verás de nuevo al conectar y entrar con la misma cuenta.", "Desconectar", async () => {
+  turno++;
+  try { if (auth) await au.signOut(auth); } catch (e) { console.error(e); }
+  await cerrarConexion();
+  memoria.guardar("firebase", null);
+  config = null; fase = "local"; problema = ""; dominioFalta = false;
+  refrescarLocal(); avisar("Firebase desconectado");
+});
+$("reglas").textContent = REGLAS;
+$("copiar-reglas").onclick = () => copiar(REGLAS, "Reglas copiadas");
+
+/* ---------- Cuenta ---------- */
+const ERRORES = {
+  "auth/operation-not-allowed": "Ese método no está activo. Actívalo en Firebase: Authentication > Método de acceso.",
+  "auth/configuration-not-found": "Activa Authentication en tu proyecto de Firebase.",
+  "auth/unauthorized-domain": "Para entrar con Google, agrega este dominio en Firebase: Authentication > Configuración > Dominios autorizados.",
+  "auth/operation-not-supported-in-this-environment": "Google no funciona al abrir el archivo directamente. Publica la app o entra con correo.",
+  "auth/popup-blocked": "El navegador bloqueó la ventana de Google. Permite las ventanas emergentes.",
+  "auth/invalid-credential": "El correo o la contraseña no coinciden.",
+  "auth/invalid-email": "Escribe un correo válido.",
+  "auth/missing-password": "Escribe la contraseña.",
+  "auth/email-already-in-use": "Ese correo ya tiene cuenta. Toca Entrar.",
+  "auth/weak-password": "La contraseña es muy corta. Usa al menos 6 caracteres.",
+  "auth/too-many-requests": "Demasiados intentos. Espera unos minutos.",
+  "auth/network-request-failed": "Sin conexión con Firebase. Revisa tu internet."
+};
+async function acceder(accion) {
+  mostrarFallo("fallo-acceso", "");
+  try { await accion(); return true; }
+  catch (e) {
+    if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) return false;
+    console.error(e);
+    mostrarFallo("fallo-acceso", ERRORES[e.code] || `No se pudo completar (${e.code || "error desconocido"}).`);
+    return false;
+  }
+}
+const correo = () => $("correo").value.trim();
+$("form-acceso").addEventListener("submit", e => { e.preventDefault(); acceder(() => au.signInWithEmailAndPassword(auth, correo(), $("clave").value)); });
+$("crear-cuenta").onclick = () => acceder(() => au.createUserWithEmailAndPassword(auth, correo(), $("clave").value));
+$("entrar-google").onclick = () => acceder(() => au.signInWithPopup(auth, new au.GoogleAuthProvider()));
+$("olvide").onclick = async () => { if (await acceder(() => au.sendPasswordResetEmail(auth, correo()))) avisar("Si el correo tiene cuenta, recibirá un enlace para cambiar la contraseña."); };
+$("salir").onclick = () => au.signOut(auth);
+
+/* ---------- Datos ---------- */
+const limpiar = a => Object.fromEntries(CAMPOS.map(c => [c, typeof a[c] === "string" ? a[c].trim() : ""]));
+$("descargar-catalogo").onclick = respaldar;
+function respaldar() {
+  if (!apps.length || hayEjemplos()) { avisar("Todavía no hay aplicaciones para respaldar."); return; }
+  const blob = new Blob([JSON.stringify({ masterApp: 1, aplicaciones: apps.map(limpiar) }, null, 2)], { type: "application/json" });
+  const a = crear("a", { href: URL.createObjectURL(blob), download: `respaldo-master-app-${enDias(0)}.json` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$("restaurar").onclick = () => almacen() ? $("archivo").click() : avisar("Inicia sesión antes de restaurar.");
+$("archivo").onchange = async () => {
+  const f = $("archivo").files[0]; $("archivo").value = "";
+  if (!f) return;
+  let lista;
+  try {
+    lista = JSON.parse(await f.text()).aplicaciones.map(limpiar).filter(a => a.nombre && normalizarUrl(a.url));
+    if (!lista.length) throw 0;
+  } catch { avisar("Ese archivo no es un respaldo de Master App."); return; }
+  const actuales = new Set((hayEjemplos() ? [] : apps).map(a => normalizarUrl(a.url)));
+  const nuevas = lista.filter(a => !actuales.has(normalizarUrl(a.url)));
+  if (!nuevas.length) { avisar("Todas las aplicaciones del respaldo ya están aquí."); return; }
+  confirmar("¿Restaurar el respaldo?", `Se agregarán ${nuevas.length} ${nuevas.length === 1 ? "aplicación" : "aplicaciones"}. Las que ya tienes no cambian.`, "Restaurar", () => {
+    const destino = almacen();
+    if (!destino) return;
+    for (const a of nuevas) destino.agregar(a).catch(fallo);
+    avisar("Respaldo restaurado");
+  });
+};
+$("subir").onclick = async () => {
+  const enviadas = locales;
+  $("subir").disabled = true;
+  try {
+    const destino = nube;
+    await destino.subir(enviadas);
+    for (const a of enviadas) for (const { id, appId, ...datos } of await enDispositivo.lista(a.id)) {
+      if (nube !== destino) throw new Aviso("La sesión cambió antes de terminar. Vuelve a intentarlo.");
+      await guardarArchivo(appId, await enDispositivo.leer(id), datos);
+      await enDispositivo.quitar(id);
+    }
+    locales = locales.filter(a => !enviadas.includes(a)); memoria.guardar("apps", locales);
+    avisar("Aplicaciones subidas a Firebase");
+  } catch (e) { fallo(e); }
+  $("subir").disabled = false; pintar();
+};
+
+/* ---------- Archivos y copias de cada app ---------- */
+const TROZO = 900000;            // Firestore admite hasta 1 MiB por documento
+const MAXIMO = 15e6;             // tamaño máximo ya comprimido
+const COPIAS_GUARDADAS = 8;      // cuatro semanas a dos por semana
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+let fsm = null, base = null, sincronizado = false, diasListos = false, dias = [1, 4];
+const colArchivos = id => fsm.collection(base, "usuarios", usuario.uid, "aplicaciones", id, "archivos");
+const enCurso = new Set(), errores = new Map(), intentos = new Map();
+
+async function pasar(bytes, flujo) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(flujo)).arrayBuffer()); }
+// Sin Firebase, los archivos se guardan en este navegador (IndexedDB).
+const enDispositivo = {
+  abrir() {
+    return this.db ||= new Promise((bien, mal) => {
+      const p = indexedDB.open("masterapp", 1);
+      p.onupgradeneeded = () => { p.result.createObjectStore("ficha", { keyPath: "id" }); p.result.createObjectStore("bytes"); };
+      p.onsuccess = () => bien(p.result); p.onerror = () => mal(p.error);
+    }).catch(e => { this.db = null; console.error(e); throw new Aviso("Este navegador no permite guardar archivos sin Firebase."); });
+  },
+  async usar(modo, accion) {
+    const db = await this.abrir();
+    return new Promise((bien, mal) => {
+      const t = db.transaction(["ficha", "bytes"], modo), p = accion(t.objectStore("ficha"), t.objectStore("bytes"));
+      t.oncomplete = () => bien(p?.result);
+      t.onerror = t.onabort = () => mal(t.error?.name === "QuotaExceededError" ? new Aviso("No queda espacio en este dispositivo.") : t.error);
+    });
+  },
+  async lista(appId) { return (await this.usar("readonly", f => f.getAll()).catch(() => [])).filter(x => x.appId === appId); },
+  poner(ficha, bytes) { return this.usar("readwrite", (f, b) => { f.put(ficha); b.put(bytes, ficha.id); }); },
+  leer(id) { return this.usar("readonly", (f, b) => b.get(id)); },
+  quitar(id) { return this.usar("readwrite", (f, b) => { f.delete(id); b.delete(id); }); }
+};
+async function guardarArchivo(appId, bytes, datos) {
+  if (fase === "local") {
+    await enDispositivo.poner({ ...datos, id: nuevoId(), appId, tamano: bytes.length, creado: Date.now() }, bytes);
+    vigilados.get(appId)?.recargar(); return;
+  }
+  if (!navigator.onLine) throw new Aviso("Sin internet. Conéctate para guardar el archivo.");
+  const f = fsm, ref = f.doc(colArchivos(appId));
+  const gzip = typeof CompressionStream === "function";
+  const cuerpo = gzip ? await pasar(bytes, new CompressionStream("gzip")) : bytes;
+  if (cuerpo.length > MAXIMO) throw new Aviso("El archivo es demasiado grande para guardarlo aquí.");
+  const partes = Math.max(1, Math.ceil(cuerpo.length / TROZO));
+  // Los datos del archivo van al final: si algo falla antes, no aparece un archivo incompleto.
+  for (let i = 0; i < partes; i++) await f.setDoc(f.doc(ref, "partes", String(i)), { datos: f.Bytes.fromUint8Array(cuerpo.slice(i * TROZO, (i + 1) * TROZO)) });
+  await f.setDoc(ref, { creado: Date.now(), ...datos, tamano: bytes.length, gzip, partes });
+}
+async function leerArchivo(appId, a) {
+  if (fase === "local") return enDispositivo.leer(a.id);
+  const f = fsm, ref = f.doc(colArchivos(appId), a.id), trozos = [];
+  for (let i = 0; i < a.partes; i++) {
+    const d = await f.getDoc(f.doc(ref, "partes", String(i)));
+    if (!d.exists()) throw new Aviso("El archivo está incompleto y no se puede descargar.");
+    trozos.push(d.data().datos.toUint8Array());
+  }
+  let bytes = new Uint8Array(await new Blob(trozos).arrayBuffer());
+  if (a.gzip) bytes = await pasar(bytes, new DecompressionStream("gzip"));
+  if (bytes.length !== a.tamano) throw new Aviso("El archivo está dañado: su tamaño no coincide.");
+  return bytes;
+}
+async function quitarArchivo(appId, a) {
+  if (fase !== "local") return borrarArchivo(fsm.doc(colArchivos(appId), a.id), a);
+  await enDispositivo.quitar(a.id); vigilados.get(appId)?.recargar();
+}
+async function borrarArchivo(ref, a) {
+  const f = fsm;
+  await f.deleteDoc(ref);
+  for (let i = 0; i < (a.partes || 0); i++) await f.deleteDoc(f.doc(ref, "partes", String(i)));
+}
+function descargar(bytes, nombre, tipo) {
+  const a = crear("a", { href: URL.createObjectURL(new Blob([bytes], { type: tipo })), download: nombre });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+const nombreArchivo = t => sinTildes(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "app";
+
+const vigilados = new Map();     // archivos de las apps que están en pantalla
+const archivosDe = id => vigilados.get(id) || { lista: [], listo: false, error: "" };
+function vigilarArchivos(ids) {
+  for (const [id, x] of [...vigilados]) if (!ids.includes(id)) { x.dejar?.(); vigilados.delete(id); }
+  for (const id of ids) {
+    if (vigilados.has(id)) continue;
+    const x = { lista: [], listo: false, error: "", dejar: null, recargar() {} };
+    vigilados.set(id, x);
+    const poner = lista => { if (vigilados.get(id) !== x) return; x.lista = lista.sort((a, b) => b.creado - a.creado); x.listo = true; x.error = ""; pintar(); };
+    if (fase === "local") { x.recargar = () => enDispositivo.lista(id).then(poner); x.recargar(); continue; }
+    x.dejar = fsm.onSnapshot(colArchivos(id), foto => poner(foto.docs.map(d => ({ ...d.data(), id: d.id }))), e => {
+      if (vigilados.get(id) !== x) return;
+      console.error(e);
+      x.error = e.code === "permission-denied" ? "Para guardar archivos, publica de nuevo las reglas de Firestore. Están en Configuración, en «Cómo obtener estos datos»." : "No se pudieron cargar los archivos.";
+      pintar();
+    });
+  }
+}
+
+// Cada app se abre como una conexión aparte, solo para leer.
+const conexiones = new Map();
+async function soltarConexion(id) {
+  const c = conexiones.get(id); conexiones.delete(id);
+  try { const x = await c?.promesa; if (x) await x.ap.deleteApp(x.app); } catch (e) { console.error(e); }
+}
+async function conexionApp(id, cfg) {
+  const firma = JSON.stringify(Object.entries(cfg).sort());
+  if (conexiones.get(id)?.firma === firma) return conexiones.get(id).promesa;
+  const anterior = conexiones.has(id) ? soltarConexion(id) : null;
+  const promesa = (async () => {
+    await anterior;
+    const [ap, m] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`)]);
+    const app = ap.initializeApp(cfg, "copia-" + id), suya = m.getAuth(app);
+    suya.languageCode = "es";
+    await suya.authStateReady();
+    return { ap, app, m, auth: suya };
+  })();
+  conexiones.set(id, { firma, promesa });
+  promesa.catch(() => { if (conexiones.get(id)?.promesa === promesa) conexiones.delete(id); });
+  return promesa;
+}
+
+function aJson(v) {
+  if (typeof v === "number" && !Number.isFinite(v)) return { __tipo: "numero", valor: String(v) };
+  if (v === null || typeof v !== "object") return v;
+  if (v instanceof fsm.Timestamp) return { __tipo: "fecha", valor: v.toDate().toISOString() };
+  if (v instanceof fsm.GeoPoint) return { __tipo: "ubicacion", latitud: v.latitude, longitud: v.longitude };
+  if (v instanceof fsm.Bytes) return { __tipo: "bytes", base64: v.toBase64() };
+  if (v instanceof fsm.DocumentReference) return { __tipo: "referencia", ruta: v.path };
+  if (Array.isArray(v)) return v.map(aJson);
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aJson(x)]));
+}
+async function leerColeccion(db, ruta, filtro) {
+  const docs = [], f = fsm;
+  const [campo, valor] = filtro ? [filtro.slice(0, filtro.indexOf("=")), filtro.slice(filtro.indexOf("=") + 1)] : [];
+  for (let ultimo = null; ;) {
+    const foto = await f.getDocsFromServer(f.query(f.collection(db, ruta), ...(campo ? [f.where(campo, "==", valor)] : []), f.orderBy(f.documentId()), ...(ultimo ? [f.startAfter(ultimo)] : []), f.limit(500)));
+    docs.push(...foto.docs);
+    if (foto.docs.length < 500) return docs;
+    ultimo = foto.docs.at(-1);
+  }
+}
+async function expandir(db, partes) {
+  const i = partes.indexOf("*");
+  if (i < 0) return [partes.join("/")];
+  const rutas = [];
+  for (const d of await leerColeccion(db, partes.slice(0, i).join("/"))) rutas.push(...await expandir(db, [...partes.slice(0, i), d.id, ...partes.slice(i + 1)]));
+  return rutas;
+}
+async function leerDatos(r, con) {
+  const uid = con.auth.currentUser?.uid, datos = {}, cuentas = [];
+  const rt = r.tipo === "rtdb" ? await import(`${SDK}/firebase-database.js`) : null;
+  const db = rt ? rt.getDatabase(con.app) : fsm.getFirestore(con.app);
+  let total = 0;
+  for (const original of r.rutas) {
+    if (original.includes("{uid}") && !uid) throw new Aviso("Falta iniciar sesión en la cuenta de esta app en este dispositivo.");
+    const ruta = original.replaceAll("{uid}", uid || "");
+    let n = 0;
+    try {
+      if (rt) {
+        const v = (await rt.get(rt.ref(db, ruta))).val();
+        if (v !== null) { datos[ruta] = v; n = typeof v === "object" ? Object.keys(v).length : 1; }
+      } else {
+        const [camino, filtro] = ruta.split("?");
+        for (const c of await expandir(db, camino.split("/"))) {
+          if (c.split("/").length % 2) {
+            const docs = await leerColeccion(db, c, filtro);
+            if (docs.length) { datos[c] = Object.fromEntries(docs.map(d => [d.id, aJson(d.data())])); n += docs.length; }
+          } else {
+            const d = await fsm.getDocFromServer(fsm.doc(db, c));
+            if (d.exists()) { datos[c] = aJson(d.data()); n++; }
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      if (/permission.denied/i.test(e.code + " " + e.message)) throw new Aviso(uid
+        ? `La cuenta de esta app no tiene permiso para leer «${original}».`
+        : `No hay permiso para leer «${original}». Inicia sesión en la cuenta de esta app.`);
+      throw new Aviso(`No se pudo leer «${original}». Revisa la ruta y tu conexión.`);
+    }
+    total += n; cuentas.push(`${original}: ${n}`);
+  }
+  if (!total) throw new Aviso("No se encontraron datos en las rutas indicadas. Revisa los nombres.");
+  return { datos, detalle: cuentas.join(", ") };
+}
+async function hacerCopia(a, origen) {
+  if (enCurso.has(a.id)) return false;
+  enCurso.add(a.id); intentos.set(a.id, Date.now()); pintar();
+  try {
+    if (!navigator.onLine) throw new Aviso("Sin internet. La copia se hará cuando vuelva la conexión.");
+    const r = a.respaldo, destino = nube, col = colArchivos(a.id);
+    const { datos, detalle } = await leerDatos(r, await conexionApp(a.id, r.config));
+    if (destino !== nube || !nube) throw new Aviso("La sesión cambió antes de terminar la copia.");
+    const ahora = new Date();
+    const json = JSON.stringify({ masterApp: 1, tipo: "copia-de-datos", aplicacion: a.nombre, proyecto: r.config.projectId, base: r.tipo, generado: ahora.toISOString(), datos }, null, 1);
+    await guardarArchivo(a.id, new TextEncoder().encode(json), { tipo: "json", nombre: `${nombreArchivo(a.nombre)}-${enDias(0)}.json`, origen, detalle });
+    await destino.actualizar(a.id, { ultimaCopia: ahora.getTime() });
+    errores.delete(a.id);
+    const viejas = (await fsm.getDocs(col)).docs.filter(d => d.data().tipo === "json" && d.data().origen !== "subida")
+      .sort((x, y) => y.data().creado - x.data().creado).slice(COPIAS_GUARDADAS);
+    for (const d of viejas) await borrarArchivo(d.ref, d.data());
+    return true;
+  } catch (e) {
+    console.error(e);
+    errores.set(a.id, e instanceof Aviso ? e.message : e?.code === "permission-denied" ? "Publica de nuevo las reglas de Firestore que están en Configuración." : "No se pudo completar la copia. Inténtalo de nuevo.");
+    return false;
+  } finally { enCurso.delete(a.id); pintar(); }
+}
+
+/* Calendario: una copia queda pendiente desde las 00:00 del último día elegido. */
+function diaCopia(paso) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (paso > 0) d.setDate(d.getDate() + 1);
+  while (!dias.includes(d.getDay())) d.setDate(d.getDate() + paso);
+  return d;
+}
+const configurada = a => !!a.respaldo?.config && a.respaldo.rutas?.length > 0;
+const pendiente = a => configurada(a) && a.respaldo.activo && (a.ultimaCopia || 0) < diaCopia(-1).getTime();
+async function copiarVarias(filtro, origen) {
+  const tarea = async () => {
+    let bien = 0, mal = 0;
+    for (const { id } of apps.filter(filtro)) {
+      const a = apps.find(x => x.id === id);
+      if (!a || !filtro(a) || fase !== "lista") continue;
+      await hacerCopia(a, origen) ? bien++ : mal++;
+    }
+    if (bien || mal) avisar((bien ? `${bien} ${bien === 1 ? "copia guardada" : "copias guardadas"}` : "No se guardaron copias") + (mal ? `. ${mal} con problemas: revisa la campana.` : ""));
+  };
+  // Evita que dos pestañas hagan la misma copia.
+  if (navigator.locks) await navigator.locks.request("masterapp-copias", { ifAvailable: true }, l => l ? tarea() : null); else await tarea();
+}
+function revisarCopias() {
+  if (fase !== "lista" || !sincronizado || !navigator.onLine) return;
+  if (!diasListos) { setTimeout(revisarCopias, 2000); return; }
+  const toca = a => pendiente(a) && !(intentos.get(a.id) > Date.now() - 36e5);
+  if (apps.some(toca)) copiarVarias(toca, "auto").catch(console.error);
+}
+setInterval(revisarCopias, 15 * 6e4);
+addEventListener("online", revisarCopias);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarCopias(); });
+function copiarTodas() {
+  if (fase !== "lista") { avisar("Conecta Firebase e inicia sesión para hacer copias."); ir("ajustes"); return; }
+  if (!apps.some(configurada)) { avisar("Configura primero la copia automática: toca «Versiones y copia automática» en una app."); return; }
+  avisar("Haciendo las copias…");
+  copiarVarias(configurada, "manual").catch(fallo);
+}
+$("copiar-todas").onclick = copiarTodas;
+for (const i of [0, 1]) {
+  $("dia-" + i).append(...[1, 2, 3, 4, 5, 6, 0].map(d => crear("option", { value: d, textContent: DIAS[d][0].toUpperCase() + DIAS[d].slice(1) })));
+  $("dia-" + i).onchange = () => {
+    const v = [Number($("dia-0").value), Number($("dia-1").value)];
+    if (v[0] === v[1]) { avisar("Elige dos días distintos."); pintar(); return; }
+    dias = v; nube?.guardarDias(v).catch(fallo); avisar("Días guardados"); pintar();
+  };
+}
+
+/* Subir archivos */
+async function revisarArchivo(f, tipo) {
+  const bytes = new Uint8Array(await f.arrayBuffer()), texto = new TextDecoder().decode(bytes);
+  if (tipo === "json") { try { JSON.parse(texto.replace(/^\uFEFF/, "")); } catch { throw new Aviso("Ese archivo no es un JSON válido."); } }
+  else if (!/<(!doctype|html|head|body|script)/i.test(texto)) throw new Aviso("Ese archivo no parece una página HTML.");
+  return { bytes, datos: { tipo, nombre: f.name, origen: "subida", detalle: "" } };
+}
+let destinoArchivo = null;
+const elegirArchivo = (id, tipo) => { destinoArchivo = id; $("archivo-" + tipo).click(); };
+for (const tipo of ["index", "json"]) $("archivo-" + tipo).onchange = async () => {
+  const f = $("archivo-" + tipo).files[0]; $("archivo-" + tipo).value = "";
+  if (!f || !destinoArchivo || !almacen()) return;
+  try {
+    const { bytes, datos } = await revisarArchivo(f, tipo);
+    avisar("Guardando el archivo…");
+    await guardarArchivo(destinoArchivo, bytes, datos);
+    avisar(tipo === "index" ? "Index guardado" : "JSON guardado");
+  } catch (e) { fallo(e); }
+};
+
+/* Detectar la configuración y las rutas leyendo el index como texto */
+function detectar(texto) {
+  const pieza = x => {
+    x = x.trim();
+    const m = x.match(/^(["'`])([\s\S]*)\1$/);
+    if (m) return m[2].replace(/\$\{([^}]*)\}/g, (_, e) => /uid|userid/i.test(e) ? "{uid}" : "*");
+    return /uid|userid/i.test(x) ? "{uid}" : "*";
+  };
+  const armar = args => {
+    const p = args.flatMap(a => pieza(a).split("/")).filter(Boolean);
+    const i = p.findIndex((x, n) => n % 2 === 0 && !/^[\w-]+$/.test(x));
+    if (i >= 0) return "";
+    for (let n = 1; n < p.length; n += 2) if (p[n].includes("*")) p[n] = "*";
+    if (p.at(-1) === "*") p.pop();
+    return p.join("/");
+  };
+  const rt = /firebase-database|firebase\.database\(/.test(texto) && !/firestore/i.test(texto);
+  const rutas = new Set();
+  if (rt) {
+    for (const m of texto.matchAll(/\bref\(\s*(?:\w+\s*,\s*)?((["'`])[^"'`]*\2)\s*\)/g)) {
+      const p = pieza(m[1]).split("/").filter(Boolean), i = p.findIndex(x => x.includes("*"));
+      rutas.add((i < 0 ? p : p.slice(0, i)).join("/") || "/");
+    }
+    if (!rutas.size) rutas.add("/");
+  } else {
+    for (const m of texto.matchAll(/\b(?:collection|doc)\(\s*[\w.]+\s*,([^()]*)\)/g)) rutas.add(armar(m[1].split(",").filter(x => x.trim())));
+    for (const m of texto.matchAll(/(?:\.\s*(?:collection|doc)\(\s*[^(),]*\)\s*)+/g)) rutas.add(armar([...m[0].matchAll(/\(\s*([^()]*)\)/g)].map(x => x[1])));
+  }
+  rutas.delete("");
+  // Un documento suelto sobra si ya se copia toda su colección.
+  const lista = [...rutas].filter(x => rt ? ![...rutas].some(y => y !== x && (y === "/" || x.startsWith(y + "/"))) : x.split("/").length % 2 || !rutas.has(x.split("/").slice(0, -1).join("/")));
+  let cfg = null;
+  try { cfg = leerConfig(texto.slice(Math.max(0, texto.search(/apiKey["']?\s*:\s*["'`]AIza/) - 400))); } catch { /* el index no la trae */ }
+  return { tipo: rt ? "rtdb" : "firestore", rutas: lista, config: cfg };
+}
+function revisarRutas(texto, tipo) {
+  const rutas = [...new Set(texto.split("\n").map(x => x.trim()).filter(Boolean).map(x => x === "/" ? x : x.replace(/^\/+|\/+$/g, "")))];
+  if (!rutas.length) throw new Aviso("Escribe al menos una ruta para copiar.");
+  if (tipo === "rtdb") { const m = rutas.find(x => /[.#$[\]*?]/.test(x)); if (m) throw new Aviso(`La ruta «${m}» no es válida para Realtime Database.`); return rutas; }
+  return rutas.map(x => {
+    const [camino, filtro, extra] = x.split("?"), p = camino.split("/");
+    if (p.at(-1) === "*") p.pop();
+    if (!p.length || p.some((y, n) => !y || (n % 2 === 0 && /[*{}]/.test(y))) || extra !== undefined || (filtro !== undefined && (!/^[\w.]+=.+$/.test(filtro) || p.length % 2 === 0)))
+      throw new Aviso(`La ruta «${x}» no es válida. Ejemplo: clientes o usuarios/{uid}/gastos`);
+    return p.join("/") + (filtro ? "?" + filtro : "");
+  });
+}
+
+/* Ventana para configurar la copia de una app */
+let copiaDe = null, conCopia = null, avisoSesion = null;
+const falloCopia = t => mostrarFallo("cp-fallo", t);
+const ayudaRutas = () => { $("cp-ayuda").textContent = $("cp-tipo").value === "rtdb"
+  ? "Usa / para copiar toda la base. {uid} se reemplaza por tu usuario en esa app."
+  : "Son los nombres de tus colecciones. {uid} es tu usuario en esa app, * es cada documento (clientes/*/pagos) y ?campo={uid} copia solo lo tuyo (gastos?userId={uid})."; };
+$("cp-tipo").onchange = ayudaRutas;
+async function prepararSesion() {
+  const id = copiaDe; let cfg;
+  conCopia = null; avisoSesion?.(); avisoSesion = null;
+  $("cp-acceso").hidden = true; $("cp-salir").hidden = true;
+  if (!$("cp-config").value.trim()) { $("cp-sesion").textContent = "Pega primero el firebaseConfig de esta app."; return; }
+  try { cfg = leerConfig($("cp-config").value); } catch (e) { $("cp-sesion").textContent = e.message; return; }
+  $("cp-sesion").textContent = "Conectando con la app…";
+  try {
+    const c = await conexionApp(id, cfg);
+    if (copiaDe !== id || !$("ficha-copia").open) return;
+    conCopia = c; avisoSesion?.();
+    avisoSesion = c.m.onAuthStateChanged(c.auth, u => {
+      $("cp-sesion").textContent = u ? `Conectado como ${u.email || "usuario sin correo"}.` : "Entra con la misma cuenta que usas en esta app. La contraseña no se guarda. Si la app no pide cuenta, omite este paso.";
+      $("cp-acceso").hidden = !!u; $("cp-salir").hidden = !u;
+      if (u) { $("cp-clave").value = ""; falloCopia(""); }
+    });
+  } catch (e) { console.error(e); $("cp-sesion").textContent = "No se pudo conectar con esa app. Revisa el firebaseConfig y tu conexión."; }
+}
+$("cp-config").onchange = prepararSesion;
+async function rellenarDesdeIndex(manual) {
+  const id = copiaDe, idx = archivosDe(id).lista.find(x => x.tipo === "index");
+  if (!idx) return;
+  try {
+    const d = detectar(new TextDecoder().decode(await leerArchivo(id, idx)));
+    if (copiaDe !== id) return;
+    $("cp-tipo").value = d.tipo; ayudaRutas();
+    if (d.rutas.length) $("cp-rutas").value = d.rutas.join("\n");
+    if (d.config && !$("cp-config").value.trim()) { $("cp-config").value = "const firebaseConfig = " + JSON.stringify(d.config, null, 2) + ";"; await prepararSesion(); }
+    if (d.rutas.length) avisar("Se detectaron rutas en el index. Revísalas antes de guardar.");
+    else if (manual) avisar("No se encontraron rutas en el index. Escríbelas a mano.");
+  } catch (e) { fallo(e); }
+}
+$("cp-detectar").onclick = () => rellenarDesdeIndex(true);
+function abrirCopia(a) {
+  copiaDe = a.id; const r = a.respaldo;
+  $("titulo-copia").textContent = "Copia JSON de " + a.nombre;
+  $("cp-activo").checked = r ? !!r.activo : true;
+  $("cp-config").value = r?.config ? "const firebaseConfig = " + JSON.stringify(r.config, null, 2) + ";" : "";
+  $("cp-tipo").value = r?.tipo || "firestore"; $("cp-rutas").value = (r?.rutas || []).join("\n");
+  $("cp-correo").value = usuario?.email || ""; $("cp-clave").value = "";
+  $("cp-detectar").hidden = !archivosDe(a.id).lista.some(x => x.tipo === "index");
+  falloCopia(""); ayudaRutas();
+  $("ficha-copia").showModal(); $("ficha-copia").scrollTop = 0;
+  prepararSesion();
+  if (!r) rellenarDesdeIndex(false);
+}
+async function accederCopia(accion) {
+  falloCopia("");
+  if (!conCopia) return;
+  try { await accion(conCopia); }
+  catch (e) {
+    if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) return;
+    console.error(e);
+    falloCopia(e.code === "auth/unauthorized-domain" ? "Para usar Google, agrega el dominio de Master App a los dominios autorizados en el Firebase de esta app." : ERRORES[e.code] || `No se pudo entrar (${e.code || "error desconocido"}).`);
+  }
+}
+const entrarCopia = () => accederCopia(c => c.m.signInWithEmailAndPassword(c.auth, $("cp-correo").value.trim(), $("cp-clave").value));
+$("cp-entrar").onclick = entrarCopia;
+$("cp-clave").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); entrarCopia(); } };
+$("cp-google").onclick = () => accederCopia(c => c.m.signInWithPopup(c.auth, new c.m.GoogleAuthProvider()));
+$("cp-salir").onclick = () => accederCopia(c => c.m.signOut(c.auth));
+$("cp-cancelar").onclick = () => $("ficha-copia").close();
+$("ficha-copia").addEventListener("close", () => { avisoSesion?.(); avisoSesion = null; copiaDe = conCopia = null; $("cp-clave").value = ""; });
+$("form-copia").addEventListener("submit", e => {
+  e.preventDefault(); falloCopia("");
+  const id = copiaDe, tipo = $("cp-tipo").value;
+  let respaldo;
+  try { respaldo = { activo: $("cp-activo").checked, tipo, config: leerConfig($("cp-config").value), rutas: revisarRutas($("cp-rutas").value, tipo) }; }
+  catch (error) { falloCopia(error.message); $("cp-fallo").scrollIntoView({ block: "center" }); return; }
+  if (fase !== "lista") { falloCopia("Se perdió la sesión de Master App. Vuelve a entrar."); return; }
+  nube.actualizar(id, { respaldo }).catch(fallo);
+  $("ficha-copia").close();
+  avisar("Haciendo la primera prueba de la copia…");
+  hacerCopia({ ...apps.find(x => x.id === id), respaldo }, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(id) || "No se pudo hacer la copia"));
+});
+
+/* Sección de archivos en la vista de cada app */
+const tamano = n => n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toLocaleString("es-CO", { maximumFractionDigits: 1 }) + " MB";
+const cuando = ms => new Date(ms).toLocaleString("es-CO", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+async function bajarArchivo(id, x) {
+  try { descargar(await leerArchivo(id, x), x.nombre, x.tipo === "json" ? "application/json" : "text/html"); } catch (e) { fallo(e); }
+}
+const ORIGEN = { auto: "Copia automática", manual: "Copia hecha a mano", subida: "Subido por ti" };
+const accion = (texto, foco, alTocar, clase = "") => crear("button", { className: "boton " + clase, type: "button", textContent: texto, foco, onclick: alTocar });
+function seccionArchivos(a) {
+  const titulo = (t, ...hijos) => crear("section", {}, crear("h2", { textContent: t }), crear("div", { className: "tarjeta bloque" }, ...hijos));
+  if (hayEjemplos()) return [titulo("Index original y JSON", crear("p", { className: "suave", textContent: "Esta app es un ejemplo. Agrega la tuya para guardar su index y su JSON." }), accion("Agregar app", "ag-real", () => abrirFicha(), "principal"))];
+  const { lista: todos, listo: cargado, error: errorArchivos } = archivosDe(a.id);
+  if (errorArchivos) return [titulo("Index original y JSON", crear("p", { className: "fallo", textContent: errorArchivos }), accion("Ir a Configuración", "ir-cx", () => ir("ajustes")))];
+  const fila = (x, texto) => crear("li", {},
+    crear("div", {}, x.nombre, crear("br"), crear("span", { textContent: texto })),
+    crear("button", { className: "redondo", type: "button", ariaLabel: "Descargar " + x.nombre, foco: "ba-" + x.id, onclick: () => bajarArchivo(a.id, x) }, dibujo("bajar")),
+    crear("button", { className: "redondo", type: "button", ariaLabel: "Eliminar " + x.nombre, foco: "bo-" + x.id, onclick: () =>
+      confirmar(`¿Eliminar «${x.nombre}»?`, "Se borra de Master App y no se puede recuperar.", "Eliminar", () => quitarArchivo(a.id, x).then(() => avisar("Archivo eliminado"), fallo)) }, dibujo("basura")));
+  const lista = (tipo, texto) => { const l = todos.filter(x => x.tipo === tipo); return l.length > 0 && crear("ul", { className: "archivos" }, ...l.map(x => fila(x, texto(x)))); };
+  const hayIndex = todos.some(x => x.tipo === "index"), hayJson = todos.some(x => x.tipo === "json");
+  const nube_ = fase === "lista", listo = configurada(a), corriendo = enCurso.has(a.id), error = errores.get(a.id);
+  const proxima = diaCopia(1).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
+  return [
+    titulo("Index original",
+      !hayIndex && crear("p", { className: "suave", textContent: cargado ? "Guarda aquí el archivo index.html de esta app." : "Cargando…" }),
+      lista("index", x => `${cuando(x.creado)}, ${tamano(x.tamano)}`),
+      accion(hayIndex ? "Guardar otra versión" : "Guardar index", "su-index", () => elegirArchivo(a.id, "index"), hayIndex ? "" : "principal")),
+    titulo("JSON para restaurar",
+      !hayJson && crear("p", { className: "suave", textContent: cargado ? "Guarda aquí el JSON que exportas desde la app. Si la necesitas restaurar, lo descargas y lo cargas en ella." : "Cargando…" }),
+      lista("json", x => `${ORIGEN[x.origen] || ""}, ${cuando(x.creado)}, ${tamano(x.tamano)}${x.detalle ? `. ${x.detalle}` : ""}`),
+      accion("Guardar JSON", "su-json", () => elegirArchivo(a.id, "json"), hayJson ? "" : "principal")),
+    titulo("Copia automática",
+      crear("div", { className: "estado-copia" },
+        crear("strong", { textContent: !nube_ ? "Requiere Firebase" : corriendo ? "Haciendo la copia…" : !listo ? "Sin configurar" : a.respaldo.activo ? (pendiente(a) ? "Copia pendiente" : "Activa, dos veces por semana") : "Apagada" }),
+        crear("span", { className: "suave", textContent: !nube_ ? "Conecta Master App a Firebase para copiar los datos de esta app dos veces por semana." : !listo ? "Conecta los datos de esta app para copiarlos dos veces por semana." : (a.ultimaCopia ? `Última: ${cuando(a.ultimaCopia)}` : "") }),
+        nube_ && listo && a.respaldo.activo && crear("span", { className: "suave", textContent: `Próxima: ${proxima}` }),
+        error && !corriendo && crear("p", { className: "fallo", textContent: error })),
+      crear("div", { className: "botones" },
+        ...(!nube_ ? [accion("Conectar Firebase", "ir-cx", () => ir("ajustes"))] : [
+          listo && accion("Copiar ahora", "co-ya", () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso")), "principal"),
+          accion(listo ? "Ajustar" : "Configurar", "co-cfg", () => abrirCopia(a))])))
+  ];
+}
+function pintarRespaldos() {
+  $("seccion-copias").hidden = fase !== "lista" || !apps.length;
+  $("dia-0").value = dias[0]; $("dia-1").value = dias[1];
+  if (!almacen()) { $("lista-respaldos").replaceChildren(vacio()); return; }
+  if (!apps.length || hayEjemplos()) {
+    $("lista-respaldos").replaceChildren(crear("div", { className: "tarjeta vacio" }, crear("p", { textContent: "Agrega tu primera app para guardar su index original y su JSON." }), accion("Agregar app", "ag-real", () => abrirFicha(), "principal")));
+    return;
+  }
+  $("lista-respaldos").replaceChildren(crear("div", { className: "respaldos" }, ...ordenar(apps).map(a => {
+    const { lista, listo, error } = archivosDe(a.id);
+    const pieza = (tipo, t) => {
+      const x = lista.find(y => y.tipo === tipo);
+      return crear("div", { className: "pieza" },
+        crear("div", {}, crear("strong", { textContent: t }),
+          crear("p", { className: listo && !x ? "falta" : "", textContent: !listo ? "Cargando…" : x ? `${tipo === "json" ? ORIGEN[x.origen] + ", " : "Guardado, "}${cuando(x.creado)}, ${tamano(x.tamano)}` : "Falta guardarlo" })),
+        crear("div", { className: "botones" },
+          crear("button", { className: "boton" + (x ? "" : " principal"), type: "button", foco: `r-${tipo}-${a.id}`, ariaLabel: `Guardar ${t} de ${a.nombre}`, textContent: "Guardar " + (tipo === "json" ? "JSON" : "index"), onclick: () => elegirArchivo(a.id, tipo) }),
+          x && crear("button", { className: "boton", type: "button", foco: `d-${tipo}-${a.id}`, ariaLabel: `Descargar ${t} de ${a.nombre}`, textContent: "Descargar", onclick: () => bajarArchivo(a.id, x) })));
+    };
+    return crear("article", { className: "tarjeta respaldo" },
+      crear("div", { className: "cabecera" }, icono(a), crear("div", {}, crear("h3", { textContent: a.nombre }))),
+      ...(error ? [crear("p", { className: "fallo", textContent: error }), accion("Ir a Configuración", "ir-" + a.id, () => ir("ajustes"))]
+        : [pieza("index", "Index original"), pieza("json", "JSON para restaurar"), accion("Versiones y copia automática", "v-" + a.id, () => ir("app/" + a.id), "plano")]));
+  })));
+}
+
+/* ---------- Pintar ---------- */
+const boton = (texto, activo, alTocar, foco) => crear("button", { type: "button", textContent: texto, ariaPressed: String(activo), onclick: alTocar, foco });
+const ordenar = lista => [...lista].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es"));
+function listaAvisos() {
+  const r = [];
+  for (const a of ordenar(apps)) {
+    if (plazo(a.venceDominio)) r.push([a, "El dominio " + plazo(a.venceDominio)]);
+    if (plazo(a.venceAlojamiento)) r.push([a, "El alojamiento " + plazo(a.venceAlojamiento)]);
+    if (estadoDe(a) === "mantenimiento") r.push([a, "Está en mantenimiento"]);
+    if (errores.has(a.id)) r.push([a, "Copia JSON: " + errores.get(a.id)]);
+  }
+  return r;
+}
+function vacio(sinResultados) {
+  const caja = (texto, etiqueta, accion) => crear("div", { className: "tarjeta vacio" }, crear("p", { textContent: texto }), etiqueta && crear("button", { className: "boton principal", type: "button", textContent: etiqueta, onclick: accion }));
+  if (fase === "conectando" || fase === "cargando") return caja("Cargando tus aplicaciones…");
+  if (fase === "sin-sesion") return caja("Inicia sesión para ver tus aplicaciones guardadas en Firebase.", "Iniciar sesión", () => ir("ajustes"));
+  if (fase === "error") return caja(problema, "Ver conexión", () => ir("ajustes"));
+  return sinResultados ? caja(sinResultados) : caja("Registra tu primera aplicación para abrirla y administrarla desde aquí.", "Agregar app", () => abrirFicha());
+}
+function lanzador(lista) {
+  return crear("div", { className: "lanzador" }, ...lista.map(a => {
+    const url = normalizarUrl(a.url);
+    return crear("a", { className: "tarjeta" + (estadoDe(a) === "inactiva" ? " apagada" : ""), href: url || "#app/" + a.id, ...(url ? { target: "_blank", rel: "noopener noreferrer" } : {}) }, icono(a), a.nombre);
+  }));
+}
+
+function pintarInicio() {
+  const u = usuario, nombre = u?.displayName || u?.email || "M";
+  const letra = [...nombre][0].toUpperCase();
+  if (u?.photoURL) {
+    const img = crear("img", { alt: "", referrerPolicy: "no-referrer" });
+    img.onerror = () => { $("avatar").textContent = letra; };
+    img.src = u.photoURL; $("avatar").replaceChildren(img);
+  } else $("avatar").textContent = letra;
+
+  const avisos = listaAvisos().length;
+  $("cuenta-avisos").hidden = !avisos; $("cuenta-avisos").textContent = avisos;
+  $("campana").ariaLabel = avisos ? `Avisos: ${avisos}` : "Avisos";
+
+  let texto = "", etiqueta = "Conectar";
+  if (hayEjemplos()) texto = "Estas apps son ejemplos. Desaparecen al agregar la primera tuya.", etiqueta = "Agregar app";
+  else if (fase === "local") texto = "Tus apps se guardan solo en este dispositivo.";
+  else if (fase === "lista" && locales.length) texto = `Tienes ${locales.length} ${locales.length === 1 ? "app guardada" : "apps guardadas"} solo en este dispositivo.`, etiqueta = "Subir a Firebase";
+  $("aviso").hidden = !texto; $("aviso-texto").textContent = texto; $("aviso-boton").textContent = etiqueta;
+  $("aviso-boton").onclick = () => hayEjemplos() ? abrirFicha() : ir("ajustes");
+
+  $("modos").replaceChildren(...Object.entries(MODOS).map(([k, t]) => boton(t, modo === k, () => { modo = k; pintar(); }, "modo-" + k)));
+
+  const total = apps.length, n = e => apps.filter(a => estadoDe(a) === e).length;
+  const porVencer = apps.filter(a => plazo(a.venceDominio) || plazo(a.venceAlojamiento)).length;
+  const ficha = (cifra, t, color, foco, accion) => {
+    const barra = crear("i"); barra.style.setProperty("--p", (total ? cifra / total * 100 : 0) + "%"); barra.style.setProperty("--k", color);
+    return crear("button", { type: "button", className: "tarjeta", foco, onclick: accion }, crear("b", { textContent: cifra }), t, barra);
+  };
+  const explorar = e => () => { estadoFiltro = e; categoria = ""; ir("explorar"); };
+  $("resumen").replaceChildren(
+    ficha(n("activa"), total ? `Activas de ${total}` : "Activas", "#4fc97e", "r-activa", explorar("activa")),
+    ficha(n("mantenimiento"), "Mantenimiento", "#f0ab45", "r-mant", explorar("mantenimiento")),
+    ficha(porVencer, "Por vencer", "#f07a70", "r-vence", abrirAvisos));
+
+  const q = sinTildes($("buscar").value.trim());
+  const visibles = ordenar(apps).filter(a => !modo || a.modo === modo)
+    .filter(a => sinTildes([a.nombre, a.descripcion, a.categoria, a.url].join(" ")).includes(q));
+  $("lanzador").replaceChildren(visibles.length ? lanzador(visibles)
+    : vacio(apps.length ? (q ? "Ninguna app coincide con la búsqueda." : `No hay apps en el modo ${MODOS[modo]}. Asígnalo al editar una app.`) : ""));
+}
+
+function pintarExplorar() {
+  const usadas = [...new Set(apps.map(a => a.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  if (categoria && !usadas.includes(categoria)) categoria = "";
+  $("categorias").replaceChildren(boton("Todas", !categoria, () => { categoria = ""; pintar(); }, "cat-"), ...usadas.map(c => boton(c, categoria === c, () => { categoria = c; pintar(); }, "cat-" + c)));
+  $("estados").replaceChildren(boton("Todos", !estadoFiltro, () => { estadoFiltro = ""; pintar(); }, "est-"), ...Object.entries(ESTADOS).map(([k, t]) => boton(t, estadoFiltro === k, () => { estadoFiltro = k; pintar(); }, "est-" + k)));
+  const visibles = ordenar(apps).filter(a => (!categoria || a.categoria === categoria) && (!estadoFiltro || estadoDe(a) === estadoFiltro));
+  const gestion = $("gestionar").checked;
+  $("titulo-catalogo").textContent = `Mini-apps (${visibles.length})`;
+  $("catalogo").replaceChildren(!visibles.length ? vacio(apps.length ? "Ninguna app coincide con esos filtros." : "") : crear("div", { className: "catalogo" }, ...visibles.map(a => {
+    const e = estadoDe(a), url = normalizarUrl(a.url);
+    return crear("article", { className: "tarjeta modulo" + (e === "inactiva" ? " apagada" : "") },
+      crear("div", { className: "alto" }, icono(a), crear("span", { className: "marca " + e, textContent: ESTADOS[e] })),
+      crear("button", { className: "ver", type: "button", foco: "ver-" + a.id, onclick: () => ir("app/" + a.id) }, crear("strong", { textContent: a.nombre }), crear("span", { textContent: a.descripcion || corta(a.url) })),
+      ...(gestion ? [
+        crear("button", { className: "boton", type: "button", textContent: "Editar", ariaLabel: "Editar " + a.nombre, foco: "ed-" + a.id, onclick: () => abrirFicha(a) }),
+        crear("button", { className: "boton peligro", type: "button", textContent: "Eliminar", ariaLabel: "Eliminar " + a.nombre, foco: "el-" + a.id, onclick: () => pedirEliminar(a) })
+      ] : [url && crear("a", { className: "boton principal", href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir", ariaLabel: "Abrir " + a.nombre })]));
+  })));
+}
+
+function pintarModulo() {
+  const a = apps.find(x => x.id === idModulo), caja = $("vista-modulo");
+  const volver = crear("button", { className: "redondo volver", type: "button", ariaLabel: "Volver a Explorar", foco: "volver", onclick: () => ir("explorar") }, dibujo("volver"));
+  if (!a) { caja.replaceChildren(crear("div", { className: "cabecera" }, volver), vacio("Esta aplicación ya no está en el panel.")); return; }
+  const url = normalizarUrl(a.url), e = estadoDe(a);
+  const conFecha = v => v && crear("span", {}, fecha(v).toLocaleDateString("es-CO", { dateStyle: "long" }), plazo(v) && crear("br"), plazo(v) && crear("span", { className: "marca vence", textContent: plazo(v).replace(/^v/, "V") }));
+  const datos = [
+    ["Categoría", a.categoria], ["Modo de uso", a.modo && MODOS[a.modo]],
+    ["Vence el dominio", conFecha(a.venceDominio)], ["Vence el alojamiento", conFecha(a.venceAlojamiento)],
+    ["Alojamiento", a.alojamiento], ["Costo", a.costo],
+    ["Consola de Firebase", a.proyectoFirebase && enlace("https://console.firebase.google.com/project/" + encodeURIComponent(a.proyectoFirebase), a.proyectoFirebase)],
+    ["Repositorio", a.repositorio && enlace(a.repositorio)], ["URL de pruebas", a.urlPruebas && enlace(a.urlPruebas)], ["Responsable", a.responsable]
+  ].filter(([, v]) => v);
+  const otras = ordenar(apps).filter(x => x.id !== a.id).slice(0, 8);
+  caja.replaceChildren(...[
+    crear("div", { className: "cabecera" }, volver, icono(a),
+      crear("div", {}, crear("h1", { textContent: a.nombre }), a.descripcion && crear("p", { className: "suave", textContent: a.descripcion })),
+      crear("button", { className: "redondo", type: "button", ariaLabel: "Editar " + a.nombre, foco: "editar", onclick: () => abrirFicha(a) }, dibujo("lapiz"))),
+    crear("div", { className: "tarjeta acceso" }, crear("p", { textContent: corta(a.url) }),
+      crear("div", { className: "fila" },
+        url && crear("a", { className: "boton principal", href: url, target: "_blank", rel: "noopener noreferrer" }, "Abrir", dibujo("abrir")),
+        crear("button", { className: "boton", type: "button", foco: "copiar", onclick: () => copiar(a.url, "URL copiada") }, dibujo("copiar"), "Copiar URL"))),
+    crear("section", {}, crear("h2", { textContent: "Estado" }), crear("div", { className: "tarjeta segmentos", role: "group", ariaLabel: "Cambiar estado" },
+      ...Object.entries(ESTADOS).map(([k, t]) => boton(t, k === e, () => { if (k !== e && almacen()) { almacen().actualizar(a.id, { estado: k }).catch(fallo); avisar("Estado cambiado: " + t.toLowerCase()); } }, "ce-" + k)))),
+    ...seccionArchivos(a),
+    datos.length && crear("section", {}, crear("h2", { textContent: "Datos técnicos" }), crear("dl", { className: "tarjeta datos" }, ...datos.map(([k, v]) => crear("div", {}, crear("dt", { textContent: k }), crear("dd", {}, v))))),
+    a.notas && crear("section", {}, crear("h2", { textContent: "Notas" }), crear("p", { className: "tarjeta notas", textContent: a.notas })),
+    otras.length && crear("section", {}, crear("h2", { textContent: "Accesos directos" }), lanzador(otras))
+  ].filter(Boolean));
+}
+
+function pintarAjustes() {
+  const estados = {
+    local: ["", "Sin conectar", "Pega los datos de tu proyecto para guardar en la nube."],
+    conectando: ["espera", "Conectando…", config?.projectId],
+    "sin-sesion": ["espera", "Proyecto conectado", `${config?.projectId}. Falta iniciar sesión.`],
+    cargando: ["espera", "Cargando datos…", config?.projectId],
+    lista: ["lista", "Conectado", config?.projectId],
+    error: ["error", "Hay un problema con la conexión", problema]
+  };
+  const [clase, titulo, texto] = estados[fase];
+  $("conexion").className = "conexion " + clase; $("cx-titulo").textContent = titulo; $("cx-texto").textContent = texto || "";
+  const editar = !config || cambiandoConfig;
+  $("form-config").hidden = !editar; $("cancelar-config").hidden = !cambiandoConfig; $("acciones-config").hidden = editar;
+  $("seccion-cuenta").hidden = !auth;
+  $("form-acceso").hidden = !!usuario; $("con-sesion").hidden = !usuario; $("correo-sesion").textContent = usuario?.email || "";
+  if (dominioFalta && fase === "sin-sesion" && $("fallo-acceso").hidden) mostrarFallo("fallo-acceso", ERRORES["auth/unauthorized-domain"]);
+  $("donde-guarda").textContent = config ? "La lista de tus aplicaciones y sus URLs se guarda en Firebase, en tu cuenta." : "Tus aplicaciones se guardan solo en este dispositivo.";
+  $("caja-subir").hidden = !(fase === "lista" && locales.length);
+  $("subir").textContent = `Subir ${locales.length} ${locales.length === 1 ? "app" : "apps"} de este dispositivo`;
+}
+
+function pintar() {
+  vigilarArchivos(hayEjemplos() || !almacen() ? [] : vista === "respaldos" ? apps.map(a => a.id) : vista === "modulo" && apps.some(a => a.id === idModulo) ? [idModulo] : []);
+  const foco = document.activeElement?.dataset?.foco;
+  for (const v of ["inicio", "explorar", "respaldos", "modulo", "ajustes"]) $("vista-" + v).hidden = v !== vista;
+  for (const a of $("menu").children) {
+    const si = a.hash === "#" + (vista === "modulo" ? "explorar" : vista);
+    si ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  }
+  ({ inicio: pintarInicio, explorar: pintarExplorar, respaldos: pintarRespaldos, modulo: pintarModulo, ajustes: pintarAjustes })[vista]();
+  if (foco) document.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+}
+
+/* ---------- Navegación ---------- */
+function mostrarRuta(ruta) {
+  const m = ruta.match(/^app\/(.+)$/);
+  const nueva = m ? "modulo" : ["explorar", "respaldos", "ajustes"].includes(ruta) ? ruta : "inicio";
+  const id = m ? m[1] : null;
+  if (nueva === vista && id === idModulo) return;
+  vista = nueva; idModulo = id;
+  pintar();
+  scrollTo(0, 0);
+  document.querySelector("main").focus({ preventScroll: true });
+}
+function ir(ruta) { mostrarRuta(ruta); try { location.hash = ruta; } catch { /* vista previa */ } }
+addEventListener("hashchange", () => mostrarRuta(location.hash.slice(1)));
+$("menu").addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  e.preventDefault();
+  if (a.hash === "#explorar") { estadoFiltro = ""; categoria = ""; }
+  ir(a.hash.slice(1)); pintar();
+});
+
+/* ---------- Acciones ---------- */
+const ACCIONES = {
+  agregar: () => abrirFicha(), respaldar: () => ir("respaldos"), conexion: () => ir("ajustes"),
+  gestionar: () => { $("gestionar").checked = true; estadoFiltro = ""; categoria = ""; ir("explorar"); }
+};
+for (const b of document.querySelectorAll("[data-accion]")) b.onclick = () => ACCIONES[b.dataset.accion]();
+$("gestionar").onchange = pintar;
+$("buscar").oninput = pintar;
+function abrirAvisos() {
+  const lista = listaAvisos();
+  $("lista-avisos").replaceChildren(...(lista.length ? lista.map(([a, t]) => crear("li", {}, crear("button", { className: "tarjeta", type: "button", onclick: () => { $("avisos").close(); ir("app/" + a.id); } }, crear("strong", { textContent: a.nombre }), crear("br"), t)))
+    : [crear("li", { className: "suave", textContent: "Todo en orden: nada en mantenimiento ni por vencer." })]));
+  $("avisos").showModal();
+}
+$("campana").onclick = abrirAvisos;
+$("cerrar-avisos").onclick = () => $("avisos").close();
+
+/* ---------- Formulario ---------- */
+$("opciones-icono").append(...Object.entries(ICONOS).map(([k, t]) => crear("label", { title: t }, crear("input", { type: "radio", name: "dibujo", value: k, ariaLabel: t }), dibujo(k))));
+$("opciones-color").append(...Object.entries(COLORES).map(([t, c]) => {
+  const l = crear("label", { title: t }, crear("input", { type: "radio", name: "color", value: c, ariaLabel: t }));
+  l.style.setProperty("--c", c);
+  return l;
+}));
+
+function abrirFicha(a = null) {
+  if (!almacen()) {
+    avisar(fase === "sin-sesion" ? "Inicia sesión para agregar aplicaciones." : fase === "error" ? "Revisa la conexión a Firebase." : "Espera a que termine de cargar.");
+    if (fase === "sin-sesion" || fase === "error") ir("ajustes");
+    return;
+  }
+  editando = a;
+  formulario.reset();
+  const el = formulario.elements;
+  for (const x of el) x.setCustomValidity?.("");
+  const inicial = a || { estado: "activa", dibujo: "cuadros", color: Object.values(COLORES)[(hayEjemplos() ? 0 : apps.length) % 8], modo };
+  for (const c of CAMPOS) el[c].value = inicial[c] || "";
+  if (!el.estado.value) el.estado.value = "activa";
+  if (el.modo.selectedIndex < 0) el.modo.value = "";
+  $("sugeridas").replaceChildren(...[...new Set([...SUGERIDAS, ...apps.map(x => x.categoria).filter(Boolean)])].map(c => crear("option", { value: c })));
+  $("titulo-ficha").textContent = a ? "Editar app" : "Agregar app";
+  $("eliminar").hidden = !a;
+  const otra = a && !hayEjemplos() ? " Se agrega como una versión nueva." : "";
+  $("ayuda-index").textContent = "El archivo index.html de la app." + otra;
+  $("ayuda-json").textContent = "El archivo que exportaste desde la app." + otra;
+  $("mas-detalles").open = false;
+  $("ficha").showModal();
+  $("ficha").scrollTop = 0;
+}
+
+formulario.addEventListener("submit", async e => {
+  e.preventDefault();
+  const el = formulario.elements;
+  const datos = Object.fromEntries(CAMPOS.map(c => [c, (el[c].value || "").trim()]));
+  // Conserva un color anterior que no esté en la paleta.
+  datos.color ||= editando?.color || COLORES.Azul;
+  const errores = { nombre: datos.nombre ? "" : "Escribe el nombre de la aplicación." };
+  for (const c of ["url", "icono", "urlPruebas", "repositorio"]) {
+    const u = normalizarUrl(datos[c]);
+    errores[c] = u === null ? "Esa dirección no es válida. Ejemplo: https://miapp.web.app" : "";
+    if (u) datos[c] = u;
+  }
+  if (!datos.url) errores.url = "Escribe la URL de la aplicación.";
+  for (const [c, texto] of Object.entries(errores)) el[c].setCustomValidity(texto);
+  if (errores.icono || errores.urlPruebas || errores.repositorio) $("mas-detalles").open = true;
+  if (!formulario.reportValidity()) return;
+  const adjuntos = [];
+  for (const tipo of ["index", "json"]) {
+    const f = $("f-" + tipo).files[0];
+    if (!f) continue;
+    try { adjuntos.push(await revisarArchivo(f, tipo)); }
+    catch (error) { $("f-" + tipo).setCustomValidity(error instanceof Aviso ? error.message : "No se pudo leer el archivo."); $("f-" + tipo).reportValidity(); return; }
+  }
+  if (!$("ficha").open) return;
+  const destino = almacen();
+  if (!destino) { avisar("Se perdió la conexión con tu cuenta. No se guardó."); return; }
+  // Al editar un ejemplo se crea una app real.
+  const esNueva = !editando || ejemplos.some(a => a.id === editando.id), id = esNueva ? nuevoId() : editando.id;
+  if (editando && esNueva && vista === "modulo") idModulo = id;
+  $("ficha").close();
+  avisar(adjuntos.length ? "Guardando los archivos…" : esNueva ? "App agregada" : "Cambios guardados");
+  // Sin internet, Firestore guarda el cambio y lo envía al volver la red.
+  (esNueva ? destino.agregar(datos, id) : destino.actualizar(id, datos)).catch(fallo);
+  if (!adjuntos.length) return;
+  try { for (const x of adjuntos) await guardarArchivo(id, x.bytes, x.datos); avisar("App y archivos guardados"); }
+  catch (error) { fallo(error); }
+});
+formulario.addEventListener("input", e => e.target.setCustomValidity?.(""));
+$("cancelar").onclick = () => $("ficha").close();
+function pedirEliminar(a) {
+  confirmar(`¿Eliminar «${a.nombre}» del panel?`, "Se borra de Master App junto con su index y sus copias guardadas aquí. La aplicación original y sus datos siguen intactos.", "Eliminar", () => {
+    if ($("ficha").open) $("ficha").close();
+    const destino = almacen();
+    if (!destino) return;
+    if (vista === "modulo") ir("explorar");
+    errores.delete(a.id); soltarConexion(a.id);
+    destino.eliminar(a.id).catch(fallo);
+    avisar("App eliminada del panel");
+  });
+}
+$("eliminar").onclick = () => pedirEliminar(editando);
+
+/* ---------- Arranque ---------- */
+const guardada = memoria.leer("firebase");
+refrescarLocal();
+mostrarRuta(location.hash.slice(1));
+if (guardada?.apiKey && guardada?.projectId) conectar(guardada);
+</script>
+</body>
+</html>
