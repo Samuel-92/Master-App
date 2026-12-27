@@ -155,6 +155,7 @@
   .archivos li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
   .archivos span { color: var(--suave); font-size: 14px; }
 
+  .taller { position: fixed; left: 0; top: 0; width: 390px; height: 780px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
   .respaldos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; }
   .respaldo { padding: 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .respaldo h3 { font-size: 17px; overflow-wrap: anywhere; }
@@ -287,11 +288,10 @@
   <!-- Respaldos -->
   <div class="vista" id="vista-respaldos" hidden>
     <h1>Respaldos</h1>
-    <p class="suave" id="intro-respaldos">Guarda aquí el index original y el JSON para restaurar de cada app.</p>
-    <div id="lista-respaldos"></div>
+    <p class="suave" id="intro-respaldos">El index original y el JSON de cada app, listos para descargar.</p>
     <section id="seccion-copias"><h2>Copias automáticas</h2>
       <div class="tarjeta bloque">
-        <p class="suave">Dos veces por semana, Master App guarda una copia JSON de cada app que hayas configurado. La copia se hace al abrir Master App ese día o, si no la abres, la próxima vez que entres.</p>
+        <p class="suave">Dos veces por semana, Master App guarda una copia JSON de cada app. No tienes que configurar nada si están publicadas en la misma cuenta de GitHub. La copia se hace al abrir Master App ese día o, si no la abres, la próxima vez que entres.</p>
         <div class="pareja">
           <label>Primer día <select id="dia-0"></select></label>
           <label>Segundo día <select id="dia-1"></select></label>
@@ -299,6 +299,7 @@
         <button class="boton" id="copiar-todas" type="button">Hacer todas las copias ahora</button>
       </div>
     </section>
+    <div id="lista-respaldos"></div>
   </div>
 
   <!-- Configuración -->
@@ -423,17 +424,9 @@
   <h2 id="titulo-copia"></h2>
   <form id="form-copia" novalidate>
     <div class="campos">
-      <label class="interruptor" style="justify-content:space-between">Copia automática <input type="checkbox" role="switch" id="cp-activo"></label>
-      <button class="boton" id="cp-detectar" type="button">Detectar desde el index guardado</button>
+      <p class="suave" id="cp-intro">Esta app está en otra dirección, así que Master App necesita entrar con tu cuenta para copiar sus datos.</p>
       <label>firebaseConfig de esta app
         <textarea class="codigo" id="cp-config" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="const firebaseConfig = { ... };"></textarea>
-      </label>
-      <label>Base de datos
-        <select id="cp-tipo"><option value="firestore">Firestore</option><option value="rtdb">Realtime Database</option></select>
-      </label>
-      <label>Qué copiar, una ruta por línea
-        <textarea class="codigo" id="cp-rutas" style="min-height:104px" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="clientes&#10;usuarios/{uid}/gastos"></textarea>
-        <span class="ayuda" id="cp-ayuda"></span>
       </label>
       <fieldset><legend>Cuenta de esta app en este dispositivo</legend>
         <div class="bloque" style="padding:0">
@@ -951,7 +944,7 @@ function vigilarArchivos(ids) {
   }
 }
 
-// Cada app se abre como una conexión aparte, solo para leer.
+// Conexión aparte con la cuenta de cada app, solo para leer.
 const conexiones = new Map();
 async function soltarConexion(id) {
   const c = conexiones.get(id); conexiones.delete(id);
@@ -974,18 +967,251 @@ async function conexionApp(id, cfg) {
   return promesa;
 }
 
-function aJson(v) {
+/* Cómo se copia cada app, sin configurarla:
+   1. Si la app está en el mismo dominio que Master App, se abre oculta y se usa su propio botón de exportar.
+   2. Si no lo tiene, se leen sus datos de Firebase y los que guarda en este navegador. */
+const espera = ms => new Promise(bien => setTimeout(bien, ms));
+const mismoOrigen = a => { try { return /^https?:$/.test(location.protocol) && new URL(a.url).origin === location.origin; } catch { return false; } };
+function abrirMarco(url) {
+  const m = crear("iframe", { className: "taller", title: "Copia en curso", tabIndex: -1, inert: true });
+  m.setAttribute("aria-hidden", "true");
+  // Sin permiso para mostrar ventanas, descargar ni cambiar de página a Master App.
+  m.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
+  m.setAttribute("allow", "autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'");
+  if (url) m.src = url;
+  document.body.append(m);
+  return m;
+}
+
+// Quita imágenes incrustadas y textos larguísimos, que harían lenta la búsqueda.
+const aligerar = t => t.replace(/[\w+/=$-]{200,}/g, "");
+/* Código de la app: su página y sus archivos .js */
+async function codigoDe(a, previos) {
+  const traer = async u => { const x = await fetch(u, { cache: "no-cache", credentials: "omit", signal: AbortSignal.timeout(20000) }); if (!x.ok) throw new Error("HTTP " + x.status); return [await x.text(), x.url]; };
+  try {
+    const [html, base] = await traer(a.url), partes = [html], vistos = new Set();
+    const cola = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script[src]")].map(x => [x.getAttribute("src"), base]);
+    const importes = (t, desde) => { for (const m of t.matchAll(/(?:from|import)\s*\(?\s*["']((?:\.{0,2}\/)[^"']+)["']/g)) cola.push([m[1], desde]); };
+    importes(html, base);
+    while (cola.length && vistos.size < 40) {
+      const u = new URL(...cola.shift());
+      if (u.origin !== new URL(base).origin || vistos.has(u.href)) continue;
+      vistos.add(u.href);
+      try { const [t] = await traer(u.href); partes.push(t); importes(t, u.href); } catch (e) { console.error(e); }
+    }
+    return { html, texto: aligerar(partes.join("\n")), vivo: true };
+  } catch (e) {
+    console.error(e);
+    const x = previos.filter(y => y.tipo === "index").sort((y, z) => z.creado - y.creado)[0];
+    const html = x ? new TextDecoder().decode(await leerArchivo(a.id, x)) : "";
+    return { html, texto: aligerar(html), vivo: false };
+  }
+}
+
+/* Paso 1: el botón de exportar de la propia app */
+function prepararMarco(w, est) {
+  if (w.__masterApp) return;
+  w.__masterApp = true;
+  const tomar = async x => {
+    try {
+      const t = typeof x === "string" ? x : await x.text(), v = JSON.parse(t.replace(/^\uFEFF/, ""));
+      if (v && typeof v === "object") est.json.push(t);
+    } catch { /* no es un JSON */ }
+  };
+  const esDescarga = x => x.hasAttribute("download") || /^(blob|data):/.test(x.href);
+  const bajar = x => { if (/^(blob|data):/.test(x.href) || new URL(x.href).origin === location.origin) fetch(x.href).then(tomar, () => {}); };
+  const crearUrl = w.URL.createObjectURL;
+  w.URL.createObjectURL = o => { if (o?.text) tomar(o); return crearUrl.call(w.URL, o); };
+  const A = w.HTMLAnchorElement.prototype, clic = A.click;
+  A.click = function () { esDescarga(this) ? bajar(this) : clic.call(this); };
+  const emitir = w.EventTarget.prototype.dispatchEvent;
+  w.EventTarget.prototype.dispatchEvent = function (e) { if (e?.type === "click" && this instanceof w.HTMLAnchorElement && esDescarga(this)) { bajar(this); return true; } return emitir.call(this, e); };
+  w.document.addEventListener("click", e => { const x = e.target?.closest?.("a[href]"); if (x && (esDescarga(x) || x.origin !== location.origin || x.target === "_blank")) { e.preventDefault(); if (esDescarga(x)) bajar(x); } }, true);
+  const poner = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, configurable: true, writable: true }); } catch { /* no disponible */ } };
+  poner(w.navigator, "canShare", () => true);
+  poner(w.navigator, "share", async d => { for (const f of d?.files || []) await tomar(f); });
+  poner(w, "showSaveFilePicker", async () => { const t = []; return { createWritable: async () => ({ write: async x => { t.push(x?.data ?? x); }, close: async () => { await tomar(new Blob(t)); } }) }; });
+  // Nada de sonidos, ventanas ni confirmaciones que puedan borrar algo.
+  w.HTMLMediaElement.prototype.play = async () => {};
+  w.alert = w.print = () => {}; w.prompt = () => null; w.open = () => null;
+  w.confirm = t => /export|descarg|respald|copia/i.test(t) && !/borr|elimin|reempl|restaur|import|sobrescrib/i.test(t);
+  // Anota qué datos pide la app a Firestore, por si hace falta el paso 2.
+  const anotar = c => { if (typeof c === "string" && c.includes("addTarget")) for (const x of rutasPedidas(c)) est.rutas.add(x); };
+  const enviar = w.XMLHttpRequest.prototype.send, pedir = w.fetch;
+  w.XMLHttpRequest.prototype.send = function (c) { anotar(c); return enviar.call(this, c); };
+  w.fetch = function (u, o) {
+    if (u instanceof w.Request && u.method === "POST") u.clone().text().then(anotar, () => {}); else anotar(o?.body);
+    return pedir.call(w, u, o);
+  };
+}
+function rutasPedidas(cuerpo) {
+  const rutas = [], sin = t => t.replace(/^projects\/[^/]+\/databases\/[^/]+\/documents\/?/, "");
+  for (const [k, v] of new URLSearchParams(cuerpo)) {
+    if (!k.endsWith("__data__")) continue;
+    try {
+      const t = JSON.parse(v).addTarget; if (!t) continue;
+      for (const d of t.documents?.documents || []) rutas.push(sin(d));
+      const q = t.query?.structuredQuery, de = q?.from?.[0];
+      if (!de || de.allDescendants) continue;
+      const filtros = q.where?.compositeFilter?.filters || (q.where ? [q.where] : []);
+      const f = filtros.map(x => x.fieldFilter).find(x => x?.op === "EQUAL" && x.value?.stringValue);
+      rutas.push([sin(t.query.parent), de.collectionId].filter(Boolean).join("/") + (f ? `?${f.field.fieldPath}=${f.value.stringValue}` : ""));
+    } catch { /* otro tipo de mensaje */ }
+  }
+  return rutas;
+}
+const NO_TOCAR = /\b(import\w*|restaur\w*|restor\w*|cargar|subir|elimin\w*|borr\w*|delete|reset\w*|reinici\w*|vaciar|limpiar|nube|sincroniz\w*|pdf|excel|xlsx?|csv|imagen|foto\w*|png|whatsapp|imprimir|cerrar|salir)\b/;
+function puntaje(texto, tecnico) {
+  const t = sinTildes(texto).replace(/\s+/g, " ").trim(), c = tecnico.toLowerCase();
+  if (t.length > 90 || NO_TOCAR.test(t) || /import|restor|restaur|delete|elimin|borr|reset|pdf|excel|csv|xls|upload|subir/.test(c)) return 0;
+  return (/\bjson\b/.test(t) ? 3 : 0) + (/\b(respaldo|respaldar|backup|copia de seguridad)\b/.test(t) ? 3 : 0) + (/\b(exportar|export|descargar|download|bajar)\b/.test(t) ? 2 : 0)
+    + (/\b(guardar|crear|generar|hacer)\b/.test(t) ? .5 : 0) + (/\b(datos|copia|todo)\b/.test(t) ? 1 : 0) + (/export|backup|respald|downloadjson|descargarjson/.test(c) ? 2 : 0);
+}
+const etiqueta = x => `${x.getAttribute("aria-label") || ""} ${x.innerText || x.textContent || x.value || ""} ${x.title || ""}`;
+function botonesExportar(w) {
+  const r = [...w.document.querySelectorAll("button, a, [role=button], [role=menuitem], input[type=button], [onclick]")]
+    .filter(x => !x.querySelector("input[type=file], button"))
+    .map(x => ({ clave: etiqueta(x).trim() + x.id, n: puntaje(etiqueta(x), `${x.id} ${x.getAttribute("onclick") || ""} ${x.dataset?.action || ""}`), usar: () => x.click() }));
+  for (const k of Object.getOwnPropertyNames(w)) {
+    if (!/export|backup|respald|descargarjson|downloadjson/i.test(k) || NO_TOCAR.test(k.replace(/([A-Z])/g, " $1").toLowerCase()) || /import|restor|restaur|auto|cloud|nube|pdf|csv|excel/i.test(k)) continue;
+    try { const f = w[k]; if (typeof f === "function" && !f.length && !/^class/.test(Function.prototype.toString.call(f))) r.push({ clave: "fn " + k, n: 1.5, usar: () => f.call(w) }); } catch { /* no accesible */ }
+  }
+  return r.filter(x => x.n >= 1.5).sort((x, y) => y.n - x.n);
+}
+async function pulsar(x, est) {
+  est.json = [];
+  try { Promise.resolve(x.usar()).catch(() => {}); } catch (e) { console.error(e); }
+  for (let i = 0; i < 24; i++) { await espera(250); if (est.json.length) { await espera(200); return est.json.at(-1); } }
+  return null;
+}
+async function exportarDesdeApp(a, anterior) {
+  const est = { json: [], rutas: new Set() }, m = abrirMarco();
+  const vigia = setInterval(() => { try { const w = m.contentWindow; if (w.location.href !== "about:blank") prepararMarco(w, est); } catch { /* cambiando de página */ } }, 5);
+  try {
+    const cargada = new Promise(bien => { m.addEventListener("load", () => { try { if (m.contentWindow.location.href !== "about:blank") bien(); } catch { bien(); } }); });
+    m.src = a.url;
+    await Promise.race([cargada, espera(25000)]);
+    const inicio = Date.now();
+    await espera(4000);
+    const w = () => m.contentWindow;
+    try { void w().document.body; } catch { return { rutas: [] }; }
+    const visible = x => x.getClientRects().length > 0;
+    if ([...w().document.querySelectorAll("input[type=password]")].some(visible)) return { rutas: [...est.rutas], acceso: true };
+    const probados = new Set();
+    let elegido = null, json = null;
+    const buscar = async () => {
+      for (let i = 0; i < 4 && !json; i++) {
+        const x = botonesExportar(w()).find(y => !probados.has(y.clave));
+        if (!x) return;
+        probados.add(x.clave); json = await pulsar(x, est);
+        if (json) elegido = x.clave;
+      }
+    };
+    await buscar();
+    // Algunas apps solo muestran el botón dentro de Ajustes.
+    for (let i = 0; i < 4 && !json; i++) {
+      const menu = [...w().document.querySelectorAll("button, a, [role=button], [role=tab], [onclick]")].find(x => {
+        const t = sinTildes(etiqueta(x)).replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+        return !probados.has("menu " + t) && /^(ajustes|configuracion|opciones|settings|mas|menu|respaldos?|copias?|perfil|herramientas|datos|abrir menu)$/.test(t) && probados.add("menu " + t);
+      });
+      if (!menu) break;
+      menu.click(); await espera(900); await buscar();
+    }
+    if (!json) return { rutas: [...est.rutas] };
+    // Repite hasta que salga igual dos veces: así no se guarda a medio cargar.
+    const base = t => t.replace(/\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:?\d\d)?/g, "").replace(/\b1[6-9]\d{11}\b/g, "").replace(/\d{1,2}:\d\d(:\d\d)?/g, "");
+    for (let i = 0; i < 8; i++) {
+      const corto_ = anterior && json.length < anterior / 2;
+      await espera(corto_ && i < 4 ? 4000 : 2500);
+      const x = botonesExportar(w()).find(y => y.clave === elegido), otro = x && await pulsar(x, est);
+      if (!otro) break;
+      const igual = base(otro) === base(json); json = otro;
+      if (igual && !(corto_ && i < 3) && Date.now() - inicio > 12000) break;
+    }
+    return { json, rutas: [...est.rutas] };
+  } finally { clearInterval(vigia); m.remove(); }
+}
+
+/* Paso 2: leer los datos directamente */
+function clavesLocales(texto) {
+  const r = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (/^(masterapp\.|firebase:|firestore_|__)/.test(k)) continue;
+    const citado = t => ['"', "'", "`"].some(q => texto.includes(q + t + q));
+    const inicio = k.split(/(?<=[-_.:])/).slice(0, -1).reduce((l, x) => [...l, (l.at(-1) || "") + x], []).filter(x => x.length > 3);
+    if (citado(k) || inicio.some(x => citado(x) || texto.includes("`" + x + "${"))) r[k] = localStorage.getItem(k);
+  }
+  return r;
+}
+function configsDe(a, texto) {
+  const r = [], probar = t => { try { const c = leerConfig(t); if (!r.some(x => x.projectId === c.projectId)) r.push(c); } catch { /* no es una configuración */ } };
+  if (a.respaldo?.config) r.push(a.respaldo.config);
+  if (mismoOrigen(a)) try { for (const v of Object.values(clavesLocales(texto))) if (/apiKey/.test(v)) probar(v.replace(/\\"/g, '"')); } catch (e) { console.error(e); }
+  for (const m of texto.matchAll(/apiKey["']?\s*:\s*["'`]AIza/g)) probar(texto.slice(Math.max(0, m.index - 400), m.index + 900));
+  return r;
+}
+// Busca en el código los nombres de las colecciones.
+function detectar(texto) {
+  const constantes = new Map();
+  for (const m of texto.matchAll(/([\w$]+)\s*[:=]\s*(["'`])([\w/-]{2,60})\2/g)) if (!constantes.has(m[1])) constantes.set(m[1], m[3]);
+  const pieza = x => {
+    x = x.trim();
+    const m = x.match(/^(["'`])([\s\S]*)\1$/);
+    if (m) return m[2].replace(/\$\{([^}]*)\}/g, (_, e) => /uid|userid/i.test(e) ? "{uid}" : constantes.get(e.trim().split(".").at(-1)) || "*");
+    if (/uid|userid/i.test(x)) return "{uid}";
+    return /^[\w$.]+$/.test(x) && constantes.get(x.split(".").at(-1)) || "*";
+  };
+  const armar = args => {
+    const p = args.flatMap(a => pieza(a).split("/")).filter(Boolean);
+    if (p.some((x, n) => n % 2 === 0 && !/^[\w-]+$/.test(x))) return "";
+    for (let n = 1; n < p.length; n += 2) if (p[n].includes("*")) p[n] = "*";
+    if (p.at(-1) === "*") p.pop();
+    return p.join("/");
+  };
+  const rt = /firebase-database|firebase\.database\(/.test(texto) && !/firebase-firestore|firebase\.firestore\(|getFirestore/.test(texto);
+  const rutas = new Set();
+  if (rt) {
+    for (const m of texto.matchAll(/\bref\(\s*(?:\w+\s*,\s*)?((["'`])[^"'`]*\2)\s*\)/g)) {
+      const p = pieza(m[1]).split("/").filter(Boolean), i = p.findIndex(x => x.includes("*"));
+      rutas.add((i < 0 ? p : p.slice(0, i)).join("/") || "/");
+    }
+    rutas.add("/");
+  } else {
+    const sumar = (args, donde) => {
+      rutas.add(armar(args));
+      // collection(db, nombre) dentro de una función: usa los textos con que se la llama.
+      const suelto = args.map(x => x.trim()).find(x => /^[\w$]+$/.test(x) && pieza(x) === "*");
+      if (!suelto) return;
+      const antes = texto.slice(Math.max(0, donde - 500), donde);
+      const def = [...antes.matchAll(/(?:function\s+([\w$]+)\s*\(([^)]*)\)|([\w$]+)\s*[:=]\s*(?:async\s*)?(?:function\s*)?\(?([\w$,\s]*)\)?\s*(?:=>|\{))/g)]
+        .map(m => [m[1] || m[3], (m[2] ?? m[4]).split(",").map(x => x.trim().split("=")[0].trim())]).filter(([, l]) => l.includes(suelto)).at(-1);
+      if (!def) return;
+      const n = def[1].indexOf(suelto);
+      for (const m of texto.matchAll(new RegExp(`(?<![\\w$])${def[0].replace(/\$/g, "\\$")}\\(([^()]*)\\)`, "g"))) {
+        const valor = m[1].split(",")[n]?.trim();
+        if (valor && /^["'`]/.test(valor)) rutas.add(armar(args.map(x => x.trim() === suelto ? valor : x)));
+      }
+    };
+    for (const m of texto.matchAll(/\b(?:collection|doc)\(\s*[\w$.]+\s*,([^()]*)\)/g)) sumar(m[1].split(",").filter(x => x.trim()), m.index);
+    for (const m of texto.matchAll(/(?:\.\s*(?:collection|doc)\(\s*[^(),]*\)\s*)+/g)) sumar([...m[0].matchAll(/\(\s*([^()]*)\)/g)].map(x => x[1]), m.index);
+    if (/firestore/i.test(texto)) for (const x of ["usuarios", "users"]) rutas.add(x + "/{uid}");
+  }
+  rutas.delete("");
+  return { tipo: rt ? "rtdb" : "firestore", rutas: [...rutas] };
+}
+function aJson(f, v) {
   if (typeof v === "number" && !Number.isFinite(v)) return { __tipo: "numero", valor: String(v) };
   if (v === null || typeof v !== "object") return v;
-  if (v instanceof fsm.Timestamp) return { __tipo: "fecha", valor: v.toDate().toISOString() };
-  if (v instanceof fsm.GeoPoint) return { __tipo: "ubicacion", latitud: v.latitude, longitud: v.longitude };
-  if (v instanceof fsm.Bytes) return { __tipo: "bytes", base64: v.toBase64() };
-  if (v instanceof fsm.DocumentReference) return { __tipo: "referencia", ruta: v.path };
-  if (Array.isArray(v)) return v.map(aJson);
-  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aJson(x)]));
+  if (v instanceof f.Timestamp) return { __tipo: "fecha", valor: v.toDate().toISOString() };
+  if (v instanceof f.GeoPoint) return { __tipo: "ubicacion", latitud: v.latitude, longitud: v.longitude };
+  if (v instanceof f.Bytes) return { __tipo: "bytes", base64: v.toBase64() };
+  if (v instanceof f.DocumentReference) return { __tipo: "referencia", ruta: v.path };
+  if (Array.isArray(v)) return v.map(x => aJson(f, x));
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aJson(f, x)]));
 }
-async function leerColeccion(db, ruta, filtro) {
-  const docs = [], f = fsm;
+async function leerColeccion(f, db, ruta, filtro) {
+  const docs = [];
   const [campo, valor] = filtro ? [filtro.slice(0, filtro.indexOf("=")), filtro.slice(filtro.indexOf("=") + 1)] : [];
   for (let ultimo = null; ;) {
     const foto = await f.getDocsFromServer(f.query(f.collection(db, ruta), ...(campo ? [f.where(campo, "==", valor)] : []), f.orderBy(f.documentId()), ...(ultimo ? [f.startAfter(ultimo)] : []), f.limit(500)));
@@ -994,66 +1220,119 @@ async function leerColeccion(db, ruta, filtro) {
     ultimo = foto.docs.at(-1);
   }
 }
-async function expandir(db, partes) {
+async function expandir(f, db, partes) {
   const i = partes.indexOf("*");
   if (i < 0) return [partes.join("/")];
   const rutas = [];
-  for (const d of await leerColeccion(db, partes.slice(0, i).join("/"))) rutas.push(...await expandir(db, [...partes.slice(0, i), d.id, ...partes.slice(i + 1)]));
+  for (const d of await leerColeccion(f, db, partes.slice(0, i).join("/"))) rutas.push(...await expandir(f, db, [...partes.slice(0, i), d.id, ...partes.slice(i + 1)]));
   return rutas;
 }
-async function leerDatos(r, con) {
-  const uid = con.auth.currentUser?.uid, datos = {}, cuentas = [];
-  const rt = r.tipo === "rtdb" ? await import(`${SDK}/firebase-database.js`) : null;
-  const db = rt ? rt.getDatabase(con.app) : fsm.getFirestore(con.app);
-  let total = 0;
-  for (const original of r.rutas) {
-    if (original.includes("{uid}") && !uid) throw new Aviso("Falta iniciar sesión en la cuenta de esta app en este dispositivo.");
-    const ruta = original.replaceAll("{uid}", uid || "");
+// Entra con la sesión que la app ya tiene abierta en este navegador, si está en el mismo dominio.
+async function sesionDe(a, cfg) {
+  if (mismoOrigen(a)) {
+    const m = abrirMarco();
+    try {
+      const traer = new m.contentWindow.Function("u", "return import(u)");
+      const [ap, au_, f] = await Promise.all(["app", "auth", "firestore"].map(x => traer(`${SDK}/firebase-${x}.js`)));
+      const app = ap.initializeApp(cfg), suya = au_.getAuth(app);
+      await suya.authStateReady();
+      if (suya.currentUser) return { app, auth: suya, f, traer, cerrar: async () => { try { await ap.deleteApp(app); } finally { m.remove(); } } };
+    } catch (e) { console.error(e); }
+    m.remove();
+  }
+  const c = await conexionApp(a.id, cfg);
+  return { app: c.app, auth: c.auth, f: fsm, traer: u => import(u), cerrar: async () => {} };
+}
+async function leerDatos({ tipo, rutas }, con) {
+  const uid = con.auth.currentUser?.uid, datos = {}, leidas = [], negadas = [], f = con.f;
+  const rt = tipo === "rtdb" ? await con.traer(`${SDK}/firebase-database.js`) : null;
+  const db = rt ? rt.getDatabase(con.app) : f.getFirestore(con.app);
+  const lista = [...new Set(rutas.filter(x => uid || !x.includes("{uid}")).map(x => x.replaceAll("{uid}", uid)))].sort();
+  for (const ruta of lista) {
     let n = 0;
+    if (rt && lista.some(x => x in datos && (x === "/" || ruta.startsWith(x + "/")))) continue;
     try {
       if (rt) {
         const v = (await rt.get(rt.ref(db, ruta))).val();
         if (v !== null) { datos[ruta] = v; n = typeof v === "object" ? Object.keys(v).length : 1; }
       } else {
         const [camino, filtro] = ruta.split("?");
-        for (const c of await expandir(db, camino.split("/"))) {
+        for (const c of await expandir(f, db, camino.split("/"))) {
+          if (c in datos) continue;
           if (c.split("/").length % 2) {
-            const docs = await leerColeccion(db, c, filtro);
-            if (docs.length) { datos[c] = Object.fromEntries(docs.map(d => [d.id, aJson(d.data())])); n += docs.length; }
-          } else {
-            const d = await fsm.getDocFromServer(fsm.doc(db, c));
-            if (d.exists()) { datos[c] = aJson(d.data()); n++; }
+            const docs = await leerColeccion(f, db, c, filtro);
+            if (docs.length) { datos[c] = Object.fromEntries(docs.map(d => [d.id, aJson(f, d.data())])); n += docs.length; }
+          } else if (!(datos[c.slice(0, c.lastIndexOf("/"))]?.[c.split("/").at(-1)])) {
+            const d = await f.getDocFromServer(f.doc(db, c));
+            if (d.exists()) { datos[c] = aJson(f, d.data()); n++; }
           }
         }
       }
     } catch (e) {
       console.error(e);
-      if (/permission.denied/i.test(e.code + " " + e.message)) throw new Aviso(uid
-        ? `La cuenta de esta app no tiene permiso para leer «${original}».`
-        : `No hay permiso para leer «${original}». Inicia sesión en la cuenta de esta app.`);
-      throw new Aviso(`No se pudo leer «${original}». Revisa la ruta y tu conexión.`);
+      if (!/permission.denied/i.test(e.code + " " + e.message)) throw new Aviso("Se cortó la conexión al leer los datos de la app. Inténtalo de nuevo.");
+      negadas.push(ruta);
     }
-    total += n; cuentas.push(`${original}: ${n}`);
+    if (n) leidas.push(`${ruta.split("?")[0].split("/").filter(x => x !== uid).join("/")}: ${n}`);
   }
-  if (!total) throw new Aviso("No se encontraron datos en las rutas indicadas. Revisa los nombres.");
-  return { datos, detalle: cuentas.join(", ") };
+  return { datos, leidas, negadas };
 }
+async function leerDirecto(a, texto, aprendidas) {
+  const { tipo, rutas } = detectar(texto), configs = configsDe(a, texto);
+  let sinSesion = false, resultado = null;
+  for (const cfg of configs) {
+    const con = await sesionDe(a, cfg);
+    try {
+      if (!con.auth.currentUser) sinSesion = true;
+      const x = await leerDatos({ tipo, rutas: [...aprendidas, ...rutas] }, con);
+      if (x.leidas.length) { resultado = { ...x, proyecto: cfg.projectId }; break; }
+    } finally { await con.cerrar().catch(console.error); }
+  }
+  const locales_ = {};
+  if (mismoOrigen(a)) for (const [k, v] of Object.entries(clavesLocales(texto))) {
+    if (/token|passw|contrase|clave|secret/i.test(k) || /AIza/.test(v)) continue;
+    try { locales_[k] = JSON.parse(v); } catch { locales_[k] = v; }
+  }
+  const nLocal = Object.keys(locales_).length;
+  // Con Firebase de por medio, lo local solo no basta: podría faltar casi todo.
+  if (!resultado && (!nLocal || configs.length)) return { sinSesion, hayConfig: configs.length > 0 };
+  return { json: JSON.stringify({ masterApp: 1, tipo: "copia-de-datos", aplicacion: a.nombre, proyecto: resultado?.proyecto || "", generado: new Date().toISOString(), datos: resultado?.datos || {}, navegador: locales_ }, null, 1),
+    detalle: [...(resultado?.leidas || []), nLocal && `guardado en el navegador: ${nLocal}`].filter(Boolean).join(", ") + (resultado?.negadas.length ? `. Sin permiso para leer: ${resultado.negadas.join(", ")}` : "") };
+}
+
+const pideCuenta = new Set();
 async function hacerCopia(a, origen) {
   if (enCurso.has(a.id)) return false;
   enCurso.add(a.id); intentos.set(a.id, Date.now()); pintar();
   try {
     if (!navigator.onLine) throw new Aviso("Sin internet. La copia se hará cuando vuelva la conexión.");
-    const r = a.respaldo, destino = nube, col = colArchivos(a.id);
-    const { datos, detalle } = await leerDatos(r, await conexionApp(a.id, r.config));
+    const url = new URL(a.url);
+    if (url.origin === location.origin && url.pathname.replace(/index\.html$/, "") === location.pathname.replace(/index\.html$/, "")) throw new Aviso("Esta es la dirección de Master App. Pon la URL de la aplicación que quieres copiar.");
+    const destino = nube, col = colArchivos(a.id);
+    const previos = (await fsm.getDocs(col)).docs.map(d => ({ ...d.data(), id: d.id, ref: d.ref })).sort((x, y) => y.creado - x.creado);
+    const { html, texto, vivo } = await codigoDe(a, previos);
+    const mismo = mismoOrigen(a) && vivo;
+    let r = mismo ? await exportarDesdeApp(a, previos.find(x => x.tipo === "json" && x.formato !== "master")?.tamano) : { rutas: [] };
+    const formato = r.json ? "app" : "master", acceso = r.acceso;
+    if (!r.json) r = await leerDirecto(a, texto, r.rutas);
+    pideCuenta.delete(a.id);
+    if (!r.json) {
+      if (!texto) throw new Aviso("No se pudo abrir la app desde su URL. Revisa que la dirección sea correcta.");
+      if (mismo && (acceso || r.sinSesion)) throw new Aviso("Abre esta app en este mismo navegador, inicia sesión una vez y vuelve a tocar «Copiar ahora».");
+      if (!mismo) { pideCuenta.add(a.id); throw new Aviso("Esta app está en otra dirección. Conecta su cuenta una sola vez para poder copiarla."); }
+      throw new Aviso(r.hayConfig ? "La app no tiene un botón para exportar JSON y no se encontraron sus datos en Firebase." : "No se encontró un botón para exportar JSON ni datos que copiar en esta app.");
+    }
     if (destino !== nube || !nube) throw new Aviso("La sesión cambió antes de terminar la copia.");
-    const ahora = new Date();
-    const json = JSON.stringify({ masterApp: 1, tipo: "copia-de-datos", aplicacion: a.nombre, proyecto: r.config.projectId, base: r.tipo, generado: ahora.toISOString(), datos }, null, 1);
-    await guardarArchivo(a.id, new TextEncoder().encode(json), { tipo: "json", nombre: `${nombreArchivo(a.nombre)}-${enDias(0)}.json`, origen, detalle });
-    await destino.actualizar(a.id, { ultimaCopia: ahora.getTime() });
+    const bytes = new TextEncoder().encode(r.json);
+    const antes = previos.find(x => x.tipo === "json" && (x.formato || "app") === formato);
+    const encogio = antes && bytes.length < antes.tamano / 2;
+    await guardarArchivo(a.id, bytes, { tipo: "json", formato, nombre: `${nombreArchivo(a.nombre)}-${enDias(0)}.json`, origen,
+      detalle: (formato === "app" ? "Exportado por la propia app: sirve para restaurarla" : `Formato de Master App. ${r.detalle}`) + (encogio ? ". Ocupa menos de la mitad que la anterior: revísala" : "") });
+    if (vivo && !previos.some(x => x.tipo === "index")) await guardarArchivo(a.id, new TextEncoder().encode(html), { tipo: "index", nombre: "index.html", origen: "auto", detalle: "" });
+    await destino.actualizar(a.id, { ultimaCopia: Date.now() });
     errores.delete(a.id);
-    const viejas = (await fsm.getDocs(col)).docs.filter(d => d.data().tipo === "json" && d.data().origen !== "subida")
-      .sort((x, y) => y.data().creado - x.data().creado).slice(COPIAS_GUARDADAS);
-    for (const d of viejas) await borrarArchivo(d.ref, d.data());
+    // Si la copia salió sospechosamente pequeña, no se borra ninguna anterior.
+    if (!encogio) for (const x of previos.filter(x => x.tipo === "json" && x.origen !== "subida").slice(COPIAS_GUARDADAS - 1)) await borrarArchivo(x.ref, x);
     return true;
   } catch (e) {
     console.error(e);
@@ -1069,8 +1348,8 @@ function diaCopia(paso) {
   while (!dias.includes(d.getDay())) d.setDate(d.getDate() + paso);
   return d;
 }
-const configurada = a => !!a.respaldo?.config && a.respaldo.rutas?.length > 0;
-const pendiente = a => configurada(a) && a.respaldo.activo && (a.ultimaCopia || 0) < diaCopia(-1).getTime();
+const automatica = a => a.respaldo?.activo !== false;   // todas, salvo las que apagues
+const pendiente = a => automatica(a) && (a.ultimaCopia || 0) < diaCopia(-1).getTime();
 async function copiarVarias(filtro, origen) {
   const tarea = async () => {
     let bien = 0, mal = 0;
@@ -1095,9 +1374,9 @@ addEventListener("online", revisarCopias);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarCopias(); });
 function copiarTodas() {
   if (fase !== "lista") { avisar("Conecta Firebase e inicia sesión para hacer copias."); ir("ajustes"); return; }
-  if (!apps.some(configurada)) { avisar("Configura primero la copia automática: toca «Versiones y copia automática» en una app."); return; }
-  avisar("Haciendo las copias…");
-  copiarVarias(configurada, "manual").catch(fallo);
+  if (!apps.length) { avisar("Agrega primero una app."); return; }
+  avisar("Haciendo las copias. Deja Master App abierta un momento.");
+  copiarVarias(automatica, "manual").catch(fallo);
 }
 $("copiar-todas").onclick = copiarTodas;
 for (const i of [0, 1]) {
@@ -1129,61 +1408,9 @@ for (const tipo of ["index", "json"]) $("archivo-" + tipo).onchange = async () =
   } catch (e) { fallo(e); }
 };
 
-/* Detectar la configuración y las rutas leyendo el index como texto */
-function detectar(texto) {
-  const pieza = x => {
-    x = x.trim();
-    const m = x.match(/^(["'`])([\s\S]*)\1$/);
-    if (m) return m[2].replace(/\$\{([^}]*)\}/g, (_, e) => /uid|userid/i.test(e) ? "{uid}" : "*");
-    return /uid|userid/i.test(x) ? "{uid}" : "*";
-  };
-  const armar = args => {
-    const p = args.flatMap(a => pieza(a).split("/")).filter(Boolean);
-    const i = p.findIndex((x, n) => n % 2 === 0 && !/^[\w-]+$/.test(x));
-    if (i >= 0) return "";
-    for (let n = 1; n < p.length; n += 2) if (p[n].includes("*")) p[n] = "*";
-    if (p.at(-1) === "*") p.pop();
-    return p.join("/");
-  };
-  const rt = /firebase-database|firebase\.database\(/.test(texto) && !/firestore/i.test(texto);
-  const rutas = new Set();
-  if (rt) {
-    for (const m of texto.matchAll(/\bref\(\s*(?:\w+\s*,\s*)?((["'`])[^"'`]*\2)\s*\)/g)) {
-      const p = pieza(m[1]).split("/").filter(Boolean), i = p.findIndex(x => x.includes("*"));
-      rutas.add((i < 0 ? p : p.slice(0, i)).join("/") || "/");
-    }
-    if (!rutas.size) rutas.add("/");
-  } else {
-    for (const m of texto.matchAll(/\b(?:collection|doc)\(\s*[\w.]+\s*,([^()]*)\)/g)) rutas.add(armar(m[1].split(",").filter(x => x.trim())));
-    for (const m of texto.matchAll(/(?:\.\s*(?:collection|doc)\(\s*[^(),]*\)\s*)+/g)) rutas.add(armar([...m[0].matchAll(/\(\s*([^()]*)\)/g)].map(x => x[1])));
-  }
-  rutas.delete("");
-  // Un documento suelto sobra si ya se copia toda su colección.
-  const lista = [...rutas].filter(x => rt ? ![...rutas].some(y => y !== x && (y === "/" || x.startsWith(y + "/"))) : x.split("/").length % 2 || !rutas.has(x.split("/").slice(0, -1).join("/")));
-  let cfg = null;
-  try { cfg = leerConfig(texto.slice(Math.max(0, texto.search(/apiKey["']?\s*:\s*["'`]AIza/) - 400))); } catch { /* el index no la trae */ }
-  return { tipo: rt ? "rtdb" : "firestore", rutas: lista, config: cfg };
-}
-function revisarRutas(texto, tipo) {
-  const rutas = [...new Set(texto.split("\n").map(x => x.trim()).filter(Boolean).map(x => x === "/" ? x : x.replace(/^\/+|\/+$/g, "")))];
-  if (!rutas.length) throw new Aviso("Escribe al menos una ruta para copiar.");
-  if (tipo === "rtdb") { const m = rutas.find(x => /[.#$[\]*?]/.test(x)); if (m) throw new Aviso(`La ruta «${m}» no es válida para Realtime Database.`); return rutas; }
-  return rutas.map(x => {
-    const [camino, filtro, extra] = x.split("?"), p = camino.split("/");
-    if (p.at(-1) === "*") p.pop();
-    if (!p.length || p.some((y, n) => !y || (n % 2 === 0 && /[*{}]/.test(y))) || extra !== undefined || (filtro !== undefined && (!/^[\w.]+=.+$/.test(filtro) || p.length % 2 === 0)))
-      throw new Aviso(`La ruta «${x}» no es válida. Ejemplo: clientes o usuarios/{uid}/gastos`);
-    return p.join("/") + (filtro ? "?" + filtro : "");
-  });
-}
-
 /* Ventana para configurar la copia de una app */
 let copiaDe = null, conCopia = null, avisoSesion = null;
 const falloCopia = t => mostrarFallo("cp-fallo", t);
-const ayudaRutas = () => { $("cp-ayuda").textContent = $("cp-tipo").value === "rtdb"
-  ? "Usa / para copiar toda la base. {uid} se reemplaza por tu usuario en esa app."
-  : "Son los nombres de tus colecciones. {uid} es tu usuario en esa app, * es cada documento (clientes/*/pagos) y ?campo={uid} copia solo lo tuyo (gastos?userId={uid})."; };
-$("cp-tipo").onchange = ayudaRutas;
 async function prepararSesion() {
   const id = copiaDe; let cfg;
   conCopia = null; avisoSesion?.(); avisoSesion = null;
@@ -1203,32 +1430,20 @@ async function prepararSesion() {
   } catch (e) { console.error(e); $("cp-sesion").textContent = "No se pudo conectar con esa app. Revisa el firebaseConfig y tu conexión."; }
 }
 $("cp-config").onchange = prepararSesion;
-async function rellenarDesdeIndex(manual) {
-  const id = copiaDe, idx = archivosDe(id).lista.find(x => x.tipo === "index");
-  if (!idx) return;
-  try {
-    const d = detectar(new TextDecoder().decode(await leerArchivo(id, idx)));
-    if (copiaDe !== id) return;
-    $("cp-tipo").value = d.tipo; ayudaRutas();
-    if (d.rutas.length) $("cp-rutas").value = d.rutas.join("\n");
-    if (d.config && !$("cp-config").value.trim()) { $("cp-config").value = "const firebaseConfig = " + JSON.stringify(d.config, null, 2) + ";"; await prepararSesion(); }
-    if (d.rutas.length) avisar("Se detectaron rutas en el index. Revísalas antes de guardar.");
-    else if (manual) avisar("No se encontraron rutas en el index. Escríbelas a mano.");
-  } catch (e) { fallo(e); }
-}
-$("cp-detectar").onclick = () => rellenarDesdeIndex(true);
-function abrirCopia(a) {
-  copiaDe = a.id; const r = a.respaldo;
-  $("titulo-copia").textContent = "Copia JSON de " + a.nombre;
-  $("cp-activo").checked = r ? !!r.activo : true;
-  $("cp-config").value = r?.config ? "const firebaseConfig = " + JSON.stringify(r.config, null, 2) + ";" : "";
-  $("cp-tipo").value = r?.tipo || "firestore"; $("cp-rutas").value = (r?.rutas || []).join("\n");
+async function abrirCopia(a) {
+  copiaDe = a.id;
+  const texto = c => c ? "const firebaseConfig = " + JSON.stringify(c, null, 2) + ";" : "";
+  $("titulo-copia").textContent = "Cuenta de " + a.nombre;
+  $("cp-config").value = texto(a.respaldo?.config);
   $("cp-correo").value = usuario?.email || ""; $("cp-clave").value = "";
-  $("cp-detectar").hidden = !archivosDe(a.id).lista.some(x => x.tipo === "index");
-  falloCopia(""); ayudaRutas();
+  falloCopia("");
   $("ficha-copia").showModal(); $("ficha-copia").scrollTop = 0;
-  prepararSesion();
-  if (!r) rellenarDesdeIndex(false);
+  if (!$("cp-config").value) {
+    $("cp-acceso").hidden = $("cp-salir").hidden = true;
+    $("cp-sesion").textContent = "Buscando la configuración de la app…";
+    try { const c = configsDe(a, (await codigoDe(a, archivosDe(a.id).lista)).texto)[0]; if (copiaDe === a.id && !$("cp-config").value) $("cp-config").value = texto(c); } catch (e) { console.error(e); }
+  }
+  if (copiaDe === a.id) prepararSesion();
 }
 async function accederCopia(accion) {
   falloCopia("");
@@ -1246,17 +1461,17 @@ $("cp-clave").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); en
 $("cp-google").onclick = () => accederCopia(c => c.m.signInWithPopup(c.auth, new c.m.GoogleAuthProvider()));
 $("cp-salir").onclick = () => accederCopia(c => c.m.signOut(c.auth));
 $("cp-cancelar").onclick = () => $("ficha-copia").close();
-$("ficha-copia").addEventListener("close", () => { avisoSesion?.(); avisoSesion = null; copiaDe = conCopia = null; $("cp-clave").value = ""; });
+$("ficha-copia").addEventListener("close", () => { avisoSesion?.(); avisoSesion = null; copiaDe = conCopia = null; $("cp-config").value = ""; $("cp-clave").value = ""; });
 $("form-copia").addEventListener("submit", e => {
   e.preventDefault(); falloCopia("");
-  const id = copiaDe, tipo = $("cp-tipo").value;
+  const id = copiaDe;
   let respaldo;
-  try { respaldo = { activo: $("cp-activo").checked, tipo, config: leerConfig($("cp-config").value), rutas: revisarRutas($("cp-rutas").value, tipo) }; }
+  try { respaldo = { activo: true, config: leerConfig($("cp-config").value) }; }
   catch (error) { falloCopia(error.message); $("cp-fallo").scrollIntoView({ block: "center" }); return; }
   if (fase !== "lista") { falloCopia("Se perdió la sesión de Master App. Vuelve a entrar."); return; }
   nube.actualizar(id, { respaldo }).catch(fallo);
   $("ficha-copia").close();
-  avisar("Haciendo la primera prueba de la copia…");
+  avisar("Haciendo la copia…");
   hacerCopia({ ...apps.find(x => x.id === id), respaldo }, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(id) || "No se pudo hacer la copia"));
 });
 
@@ -1267,6 +1482,7 @@ async function bajarArchivo(id, x) {
   try { descargar(await leerArchivo(id, x), x.nombre, x.tipo === "json" ? "application/json" : "text/html"); } catch (e) { fallo(e); }
 }
 const ORIGEN = { auto: "Copia automática", manual: "Copia hecha a mano", subida: "Subido por ti" };
+const NOTA = x => x.formato === "app" ? ", sirve para restaurar" : x.formato === "master" ? ", formato de Master App" : "";
 const accion = (texto, foco, alTocar, clase = "") => crear("button", { className: "boton " + clase, type: "button", textContent: texto, foco, onclick: alTocar });
 function seccionArchivos(a) {
   const titulo = (t, ...hijos) => crear("section", {}, crear("h2", { textContent: t }), crear("div", { className: "tarjeta bloque" }, ...hijos));
@@ -1280,7 +1496,7 @@ function seccionArchivos(a) {
       confirmar(`¿Eliminar «${x.nombre}»?`, "Se borra de Master App y no se puede recuperar.", "Eliminar", () => quitarArchivo(a.id, x).then(() => avisar("Archivo eliminado"), fallo)) }, dibujo("basura")));
   const lista = (tipo, texto) => { const l = todos.filter(x => x.tipo === tipo); return l.length > 0 && crear("ul", { className: "archivos" }, ...l.map(x => fila(x, texto(x)))); };
   const hayIndex = todos.some(x => x.tipo === "index"), hayJson = todos.some(x => x.tipo === "json");
-  const nube_ = fase === "lista", listo = configurada(a), corriendo = enCurso.has(a.id), error = errores.get(a.id);
+  const nube_ = fase === "lista", activa = automatica(a), corriendo = enCurso.has(a.id), error = errores.get(a.id);
   const proxima = diaCopia(1).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
   return [
     titulo("Index original",
@@ -1293,19 +1509,22 @@ function seccionArchivos(a) {
       accion("Guardar JSON", "su-json", () => elegirArchivo(a.id, "json"), hayJson ? "" : "principal")),
     titulo("Copia automática",
       crear("div", { className: "estado-copia" },
-        crear("strong", { textContent: !nube_ ? "Requiere Firebase" : corriendo ? "Haciendo la copia…" : !listo ? "Sin configurar" : a.respaldo.activo ? (pendiente(a) ? "Copia pendiente" : "Activa, dos veces por semana") : "Apagada" }),
-        crear("span", { className: "suave", textContent: !nube_ ? "Conecta Master App a Firebase para copiar los datos de esta app dos veces por semana." : !listo ? "Conecta los datos de esta app para copiarlos dos veces por semana." : (a.ultimaCopia ? `Última: ${cuando(a.ultimaCopia)}` : "") }),
-        nube_ && listo && a.respaldo.activo && crear("span", { className: "suave", textContent: `Próxima: ${proxima}` }),
+        crear("strong", { textContent: !nube_ ? "Requiere Firebase" : corriendo ? "Haciendo la copia…" : !activa ? "Apagada" : pendiente(a) ? "Copia pendiente" : "Activa, dos veces por semana" }),
+        crear("span", { className: "suave", textContent: !nube_ ? "Conecta Master App a Firebase para copiar esta app dos veces por semana." : corriendo ? "Puede tardar hasta un minuto. Deja Master App abierta." : a.ultimaCopia ? `Última: ${cuando(a.ultimaCopia)}` : "Todavía no hay copias automáticas." }),
+        nube_ && activa && !corriendo && crear("span", { className: "suave", textContent: `Próxima: ${proxima}` }),
         error && !corriendo && crear("p", { className: "fallo", textContent: error })),
       crear("div", { className: "botones" },
         ...(!nube_ ? [accion("Conectar Firebase", "ir-cx", () => ir("ajustes"))] : [
-          listo && accion("Copiar ahora", "co-ya", () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso")), "principal"),
-          accion(listo ? "Ajustar" : "Configurar", "co-cfg", () => abrirCopia(a))])))
+          !corriendo && accion("Copiar ahora", "co-ya", () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso")), "principal"),
+          pideCuenta.has(a.id) && accion("Conectar cuenta", "co-cfg", () => abrirCopia(a)),
+          !corriendo && accion(activa ? "Apagar" : "Encender", "co-on", () => { nube.actualizar(a.id, { respaldo: { ...a.respaldo, activo: !activa } }).catch(fallo); if (activa) errores.delete(a.id); })])))
   ];
 }
 function pintarRespaldos() {
   $("seccion-copias").hidden = fase !== "lista" || !apps.length;
   $("dia-0").value = dias[0]; $("dia-1").value = dias[1];
+  $("copiar-todas").disabled = enCurso.size > 0;
+  $("copiar-todas").textContent = enCurso.size ? "Haciendo las copias…" : "Hacer todas las copias ahora";
   if (!almacen()) { $("lista-respaldos").replaceChildren(vacio()); return; }
   if (!apps.length || hayEjemplos()) {
     $("lista-respaldos").replaceChildren(crear("div", { className: "tarjeta vacio" }, crear("p", { textContent: "Agrega tu primera app para guardar su index original y su JSON." }), accion("Agregar app", "ag-real", () => abrirFicha(), "principal")));
@@ -1317,7 +1536,7 @@ function pintarRespaldos() {
       const x = lista.find(y => y.tipo === tipo);
       return crear("div", { className: "pieza" },
         crear("div", {}, crear("strong", { textContent: t }),
-          crear("p", { className: listo && !x ? "falta" : "", textContent: !listo ? "Cargando…" : x ? `${tipo === "json" ? ORIGEN[x.origen] + ", " : "Guardado, "}${cuando(x.creado)}, ${tamano(x.tamano)}` : "Falta guardarlo" })),
+          crear("p", { className: listo && !x ? "falta" : "", textContent: !listo ? "Cargando…" : x ? `${tipo === "json" ? ORIGEN[x.origen] + ", " : "Guardado, "}${cuando(x.creado)}, ${tamano(x.tamano)}${NOTA(x)}` : "Falta guardarlo" })),
         crear("div", { className: "botones" },
           crear("button", { className: "boton" + (x ? "" : " principal"), type: "button", foco: `r-${tipo}-${a.id}`, ariaLabel: `Guardar ${t} de ${a.nombre}`, textContent: "Guardar " + (tipo === "json" ? "JSON" : "index"), onclick: () => elegirArchivo(a.id, tipo) }),
           x && crear("button", { className: "boton", type: "button", foco: `d-${tipo}-${a.id}`, ariaLabel: `Descargar ${t} de ${a.nombre}`, textContent: "Descargar", onclick: () => bajarArchivo(a.id, x) })));
