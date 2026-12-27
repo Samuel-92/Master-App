@@ -467,6 +467,23 @@
     </div>
   </form>
 </dialog>
+<dialog id="ficha-clave" class="corto" aria-labelledby="titulo-clave">
+  <h2 id="titulo-clave"></h2>
+  <form id="form-clave" novalidate>
+    <div class="campos">
+      <p class="suave">Escribe la misma clave que usas al abrir la app. Master App la usará solo para hacer la copia.</p>
+      <label>Usuario o correo <input id="ck-usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"><span class="ayuda">Déjalo vacío si la app solo pide clave.</span></label>
+      <label>Clave <input id="ck-clave" type="password" autocomplete="off"></label>
+      <p class="ayuda">Se guarda cifrada en este navegador. No se sube a Firebase.</p>
+      <p class="fallo" id="ck-fallo" role="alert" hidden></p>
+    </div>
+    <div class="pie">
+      <button class="boton peligro plano" id="ck-olvidar" type="button">Olvidar</button>
+      <button class="boton" id="ck-cancelar" type="button">Cancelar</button>
+      <button class="boton principal" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
 <input type="file" id="archivo-index" hidden>
 <input type="file" id="archivo-json" hidden>
 
@@ -1084,6 +1101,57 @@ function rutasPedidas(cuerpo) {
   }
   return rutas;
 }
+/* Clave propia de una app (PIN o acceso), cifrada con una llave que no sale de este navegador */
+const accesos = {
+  tiene: id => !!(memoria.leer("accesos") || {})[id],
+  async llave() {
+    let k = await enDispositivo.usar("readonly", (f, b) => b.get("llave"));
+    if (!k) {
+      k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      await enDispositivo.usar("readwrite", (f, b) => { b.put(k, "llave"); });
+    }
+    return k;
+  },
+  async guardar(id, datos) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await this.llave(), new TextEncoder().encode(JSON.stringify(datos))));
+    if (!memoria.guardar("accesos", { ...memoria.leer("accesos"), [id]: { iv: [...iv], c: [...c] } })) throw new Aviso("Este navegador no permite guardar la clave.");
+  },
+  async leer(id) {
+    const x = (memoria.leer("accesos") || {})[id];
+    if (!x) return null;
+    try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(x.iv) }, await this.llave(), new Uint8Array(x.c)))); }
+    catch (e) { console.error(e); this.quitar(id); return null; }
+  },
+  quitar(id) { const t = memoria.leer("accesos") || {}; delete t[id]; memoria.guardar("accesos", t); }
+};
+// Escribe la clave en la pantalla de acceso y la envía una sola vez, para no provocar bloqueos.
+async function abrirConClave(w, visible, cerrada, acceso) {
+  const d = w.document, claves = [...d.querySelectorAll("input[type=password]")].filter(visible);
+  const escribir = (x, v) => {
+    x.focus();
+    Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value").set.call(x, v);
+    x.dispatchEvent(new w.InputEvent("input", { bubbles: true, data: v })); x.dispatchEvent(new w.Event("change", { bubbles: true }));
+  };
+  if (acceso.usuario) {
+    const u = [...d.querySelectorAll("input:not([type]), input[type=text], input[type=email], input[type=tel]")].find(visible);
+    if (u) escribir(u, acceso.usuario);
+  }
+  // Un cuadro por dígito, o una sola casilla.
+  if (claves.length > 1 && claves.every(x => x.maxLength === 1)) claves.forEach((x, i) => escribir(x, [...acceso.clave][i] || ""));
+  else escribir(claves[0], acceso.clave);
+  await espera(800);
+  if (!cerrada()) return true;
+  let caja = claves[0], botones = [];
+  const sirve = x => visible(x) && !/olvid|registr|crear|google|mostrar|cancel|volver|cerrar|borr|elimin|reset|restabl|cambiar/.test(sinTildes(etiqueta(x)));
+  while (!botones.length && (caja = caja.parentElement)) botones = [...caja.querySelectorAll("button, input[type=submit], input[type=button], [role=button]")].filter(sirve);
+  const boton_ = botones.find(x => /\b(entrar|acceder|ingresar|abrir|desbloquear|continuar|iniciar|confirmar|aceptar|ok|enviar|login|unlock)\b/.test(sinTildes(etiqueta(x)))) || botones.find(x => x.type === "submit") || (botones.length === 1 ? botones[0] : null);
+  if (boton_) boton_.click();
+  else if (claves[0].form) claves[0].form.requestSubmit();
+  else for (const t of ["keydown", "keypress", "keyup"]) claves.at(-1).dispatchEvent(new w.KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true }));
+  for (let i = 0; i < 24 && cerrada(); i++) await espera(500);
+  return !cerrada();
+}
 const NO_TOCAR = /\b(import\w*|restaur\w*|restor\w*|cargar|subir|elimin\w*|borr\w*|delete|reset\w*|reinici\w*|vaciar|limpiar|nube|sincroniz\w*|pdf|excel|xlsx?|csv|imagen|foto\w*|png|whatsapp|imprimir|cerrar|salir)\b/;
 function puntaje(texto, tecnico) {
   const t = sinTildes(texto).replace(/\s+/g, " ").trim(), c = tecnico.toLowerCase();
@@ -1095,7 +1163,7 @@ const etiqueta = x => `${x.getAttribute("aria-label") || ""} ${x.innerText || x.
 function botonesExportar(w) {
   const r = [...w.document.querySelectorAll("button, a, [role=button], [role=menuitem], input[type=button], [onclick]")]
     .filter(x => !x.querySelector("input[type=file], button"))
-    .map(x => ({ clave: etiqueta(x).trim() + x.id, n: puntaje(etiqueta(x), `${x.id} ${x.getAttribute("onclick") || ""} ${x.dataset?.action || ""}`), usar: () => x.click() }));
+    .map(x => ({ el: x, clave: etiqueta(x).trim() + x.id, n: puntaje(etiqueta(x), `${x.id} ${x.getAttribute("onclick") || ""} ${x.dataset?.action || ""}`), usar: () => x.click() }));
   for (const k of Object.getOwnPropertyNames(w)) {
     if (!/export|backup|respald|descargarjson|downloadjson/i.test(k) || NO_TOCAR.test(k.replace(/([A-Z])/g, " $1").toLowerCase()) || /import|restor|restaur|auto|cloud|nube|pdf|csv|excel/i.test(k)) continue;
     try { const f = w[k]; if (typeof f === "function" && !f.length && !/^class/.test(Function.prototype.toString.call(f))) r.push({ clave: "fn " + k, n: 1.5, usar: () => f.call(w) }); } catch { /* no accesible */ }
@@ -1108,22 +1176,40 @@ async function pulsar(x, est) {
   for (let i = 0; i < 24; i++) { await espera(250); if (est.json.length) { await espera(200); return est.json.at(-1); } }
   return null;
 }
-async function exportarDesdeApp(a, anterior, conSesion) {
+async function exportarDesdeApp(a, anterior, conSesion, clave) {
   const est = { json: [], rutas: new Set() }, m = abrirMarco();
   const vigia = setInterval(() => { try { const w = m.contentWindow; if (w.location.href !== "about:blank") prepararMarco(w, est); } catch { /* cambiando de página */ } }, 5);
   try {
     const cargada = new Promise(bien => { m.addEventListener("load", () => { try { if (m.contentWindow.location.href !== "about:blank") bien(); } catch { bien(); } }); });
     m.src = a.url;
     await Promise.race([cargada, espera(25000)]);
-    const inicio = Date.now();
+    let inicio = Date.now();
     await espera(4000);
     const w = () => m.contentWindow;
     try { void w().document.body; } catch { return { rutas: [] }; }
-    const visible = x => x.getClientRects().length > 0;
+    const visible = x => {
+      const q = x.getBoundingClientRect(), v = w();
+      if (!q.width || !q.height || q.right <= 0 || q.left >= v.innerWidth) return false;
+      if (x.checkVisibility && !x.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+      for (let y = x; y; y = y.parentElement) if (v.getComputedStyle(y).position === "fixed") return q.bottom > 0 && q.top < v.innerHeight;
+      return true;
+    };
+    // Un botón que quedó detrás de una pantalla de clave no cuenta: esa pantalla se respeta.
+    const tapado = x => {
+      const q = x.getBoundingClientRect();
+      m.inert = false;
+      const t = w().document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      m.inert = true;
+      return !t || !(x.contains(t) || t.contains(x));
+    };
     // Con sesión, la pantalla de acceso desaparece sola en unos segundos.
-    const cerrada = () => [...w().document.querySelectorAll("input[type=password]")].some(visible);
+    const cerrada = () => [...w().document.querySelectorAll("input[type=password]")].some(visible) && !botonesExportar(w()).some(x => x.el && visible(x.el) && !tapado(x.el));
     while (cerrada() && Date.now() - inicio < (conSesion ? 20000 : 7000)) await espera(500);
-    if (cerrada()) return { rutas: [...est.rutas], acceso: true };
+    if (cerrada()) {
+      if (!clave) return { rutas: [...est.rutas], acceso: true };
+      if (!await abrirConClave(w(), visible, cerrada, clave)) return { rutas: [...est.rutas], acceso: true, claveMala: true };
+      inicio = Date.now(); await espera(3000);
+    }
     const probados = new Set();
     let elegido = null, json = null;
     const buscar = async () => {
@@ -1211,6 +1297,7 @@ async function asegurarSesion(a, configs) {
   return null;
 }
 async function olvidarCuentas() {
+  memoria.guardar("accesos", null); pideClave.clear();
   await Promise.race([espera(6000), Promise.allSettled(apps.filter(a => a.respaldo?.config).map(async a => {
     const c = await conexionApp(a.id, a.respaldo.config);
     if (c.auth.currentUser) await c.m.signOut(c.auth);
@@ -1386,6 +1473,7 @@ async function leerDirecto(a, texto, aprendidas) {
     detalle: [...(resultado?.leidas || []), nLocal && `guardado en el navegador: ${nLocal}`].filter(Boolean).join(", ") + (resultado?.negadas.length ? `. Sin permiso para leer: ${resultado.negadas.join(", ")}` : "") };
 }
 
+const pideClave = new Set();
 const pideCuenta = new Map();   // apps sin sesión, con las configuraciones encontradas
 async function hacerCopia(a, origen) {
   if (enCurso.has(a.id)) return false;
@@ -1406,18 +1494,23 @@ async function hacerCopia(a, origen) {
       const local = Object.values(clavesLocales(texto)).filter(v => !/apiKey/.test(v)).join("").length;
       faltaSesion = local < 300 && !previos.some(x => x.tipo === "json" && x.formato === "app");
     }
-    let r = { rutas: [] }, formato = "master", acceso = false;
+    let r = { rutas: [] }, formato = "master", acceso = false, claveMala = false;
     try {
-      if (mismo && !faltaSesion) r = await exportarDesdeApp(a, previos.find(x => x.tipo === "json" && x.formato !== "master")?.tamano, !!cfg);
+      if (mismo && !faltaSesion) r = await exportarDesdeApp(a, previos.find(x => x.tipo === "json" && x.formato !== "master")?.tamano, !!cfg, await accesos.leer(a.id));
       if (r.json) formato = "app";
-      acceso = r.acceso;
+      acceso = r.acceso; claveMala = r.claveMala;
       if (!r.json) r = await leerDirecto(a, texto, r.rutas);
     } finally { await devolverSesion(a.id).catch(console.error); }
-    pideCuenta.delete(a.id);
+    pideCuenta.delete(a.id); pideClave.delete(a.id);
+    // Una clave equivocada no se vuelve a intentar sola: la app podría bloquearse.
+    if (claveMala) accesos.quitar(a.id);
     if (!r.json) {
       if (!texto) throw new Aviso("No se pudo abrir la app desde su URL. Revisa que la dirección sea correcta.");
       if (r.sinSesion || (!mismo && !configs.length)) { pideCuenta.set(a.id, configs); throw new Aviso("Conecta tu cuenta de esta app una sola vez. Después se copia sola."); }
-      if (acceso) throw new Aviso("Esta app pide una clave propia al abrirla y Master App no puede pasarla. Guarda su JSON a mano.");
+      if (acceso) {
+        pideClave.add(a.id);
+        throw new Aviso(claveMala ? "La clave guardada no abrió esta app. Escríbela de nuevo." : "Esta app pide una clave al abrirla. Guárdala una sola vez y la copia se hará sola.");
+      }
       throw new Aviso(r.hayConfig ? "La app no tiene un botón para exportar JSON y no se encontraron sus datos en Firebase." : "No se encontró un botón para exportar JSON ni datos que copiar en esta app.");
     }
     if (destino !== nube || !nube) throw new Aviso("La sesión cambió antes de terminar la copia.");
@@ -1545,6 +1638,31 @@ async function abrirCopia(a) {
   }
   if (copiaDe === a.id) prepararSesion();
 }
+/* Ventana para guardar la clave de una app */
+let claveDe = null;
+function abrirClave(a) {
+  claveDe = a.id;
+  $("titulo-clave").textContent = "Clave de " + a.nombre;
+  $("ck-usuario").value = $("ck-clave").value = "";
+  $("ck-olvidar").hidden = !accesos.tiene(a.id);
+  mostrarFallo("ck-fallo", "");
+  $("ficha-clave").showModal();
+}
+$("ck-cancelar").onclick = () => $("ficha-clave").close();
+$("ck-olvidar").onclick = () => { accesos.quitar(claveDe); $("ficha-clave").close(); avisar("Clave olvidada"); pintar(); };
+$("ficha-clave").addEventListener("close", () => { claveDe = null; $("ck-clave").value = ""; });
+$("form-clave").addEventListener("submit", async e => {
+  e.preventDefault();
+  const id = claveDe, clave = $("ck-clave").value, usuario_ = $("ck-usuario").value.trim();
+  if (!clave) { mostrarFallo("ck-fallo", "Escribe la clave."); return; }
+  try { await accesos.guardar(id, { usuario: usuario_, clave }); }
+  catch (error) { console.error(error); mostrarFallo("ck-fallo", error instanceof Aviso ? error.message : "No se pudo guardar la clave en este navegador."); return; }
+  $("ficha-clave").close();
+  pideClave.delete(id); errores.delete(id);
+  avisar("Clave guardada. Haciendo la copia…");
+  const a = apps.find(x => x.id === id);
+  if (a && fase === "lista") hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(id) || "La copia ya está en curso"));
+});
 $("form-cuentas").addEventListener("submit", async e => {
   e.preventDefault(); mostrarFallo("fallo-cuentas", "");
   const correo_ = $("cu-correo").value.trim(), clave = $("cu-clave").value;
@@ -1642,6 +1760,7 @@ function seccionArchivos(a) {
       crear("div", { className: "botones" },
         ...(!nube_ ? [accion("Conectar Firebase", "ir-cx", () => ir("ajustes"))] : [
           !corriendo && accion("Copiar ahora", "co-ya", () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso")), "principal"),
+          !corriendo && (pideClave.has(a.id) || accesos.tiene(a.id)) && accion(pideClave.has(a.id) ? "Guardar clave" : "Cambiar clave", "co-clave", () => abrirClave(a), pideClave.has(a.id) ? "principal" : ""),
           !corriendo && (pideCuenta.has(a.id) || a.respaldo?.config) && accion(pideCuenta.has(a.id) ? "Conectar cuenta" : "Ver cuenta", "co-cfg", () => abrirCopia(a)),
           !corriendo && accion(activa ? "Apagar" : "Encender", "co-on", () => { nube.actualizar(a.id, { respaldo: { ...a.respaldo, activo: !activa } }).catch(fallo); if (activa) errores.delete(a.id); })])))
   ];
@@ -1675,7 +1794,7 @@ function pintarRespaldos() {
     };
     const ultimo = lista.find(y => y.tipo === "json"), hayIndex = lista.some(y => y.tipo === "index");
     const corriendo = enCurso.has(a.id), problema_ = errores.get(a.id);
-    const [resumen, atencion] = corriendo ? ["Haciendo la copia…"] : pideCuenta.has(a.id) ? ["Falta conectar tu cuenta", 1] : error || problema_ ? ["La copia tuvo un problema", 1]
+    const [resumen, atencion] = corriendo ? ["Haciendo la copia…"] : pideCuenta.has(a.id) ? ["Falta conectar tu cuenta", 1] : pideClave.has(a.id) ? ["Falta guardar su clave", 1] : error || problema_ ? ["La copia tuvo un problema", 1]
       : !listo ? ["Cargando…"] : !ultimo ? ["Falta el JSON", 1] : !hayIndex ? ["Falta el index", 1] : ["Última copia: " + new Date(ultimo.creado).toLocaleDateString("es-CO", { day: "numeric", month: "long" })];
     const cabeza = crear("summary", { foco: "pl-" + a.id, onclick: () => {
       desplegadas.has(a.id) ? desplegadas.delete(a.id) : desplegadas.add(a.id);
@@ -1686,6 +1805,7 @@ function pintarRespaldos() {
         problema_ && !corriendo && crear("p", { className: "fallo", textContent: problema_ }),
         fase === "lista" && !corriendo && crear("div", { className: "botones" },
           accion("Copiar ahora", "ya-" + a.id, () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso"))),
+          pideClave.has(a.id) && accion("Guardar clave", "cl-" + a.id, () => abrirClave(a), "principal"),
           pideCuenta.has(a.id) && accion("Conectar cuenta", "cc-" + a.id, () => abrirCopia(a), "principal")),
         pieza("index", "Index original"), pieza("json", "JSON para restaurar"), accion("Versiones y copia automática", "v-" + a.id, () => ir("app/" + a.id), "plano")])));
   })));
@@ -1958,7 +2078,7 @@ function pedirEliminar(a) {
     const destino = almacen();
     if (!destino) return;
     if (vista === "modulo") ir("explorar");
-    errores.delete(a.id); soltarConexion(a.id);
+    errores.delete(a.id); accesos.quitar(a.id); soltarConexion(a.id);
     destino.eliminar(a.id).catch(fallo);
     avisar("App eliminada del panel");
   });
