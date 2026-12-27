@@ -343,7 +343,7 @@
           </div>
         </form>
         <div class="botones" id="acciones-config" hidden>
-          <button class="boton" id="cambiar-config" type="button">Cambiar</button>
+          <button class="boton" id="cambiar-config" type="button">Ver o cambiar conexión</button>
           <button class="boton peligro" id="desconectar" type="button">Desconectar</button>
         </div>
         <details>
@@ -443,7 +443,7 @@
   <h2 id="titulo-copia"></h2>
   <form id="form-copia" novalidate>
     <div class="campos">
-      <p class="suave" id="cp-intro">Entra una sola vez con la cuenta que usas en esta app. Después la copia se hace sola, sin abrirla.</p>
+      <p class="suave" id="cp-intro">Solo hace falta si la copia no sale sola. Pega el firebaseConfig de esta app y entra una vez con la cuenta que usas en ella.</p>
       <label>firebaseConfig de esta app
         <textarea class="codigo" id="cp-config" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="const firebaseConfig = { ... };"></textarea>
       </label>
@@ -1013,6 +1013,8 @@ async function conexionApp(id, cfg) {
    2. Si no lo tiene, se leen sus datos de Firebase y los que guarda en este navegador. */
 const espera = ms => new Promise(bien => setTimeout(bien, ms));
 const mismoOrigen = a => { try { return /^https?:$/.test(location.protocol) && new URL(a.url).origin === location.origin; } catch { return false; } };
+// Master App también puede estar en la lista: su copia es el propio catálogo.
+const esMaster = a => { try { const u = new URL(a.url), limpia = x => x.replace(/index\.html$/, "").replace(/\/$/, ""); return u.origin === location.origin && limpia(u.pathname) === limpia(location.pathname); } catch { return false; } };
 function abrirMarco(url) {
   const m = crear("iframe", { className: "taller", title: "Copia en curso", tabIndex: -1, inert: true });
   m.setAttribute("aria-hidden", "true");
@@ -1473,6 +1475,48 @@ async function leerDirecto(a, texto, aprendidas) {
     detalle: [...(resultado?.leidas || []), nLocal && `guardado en el navegador: ${nLocal}`].filter(Boolean).join(", ") + (resultado?.negadas.length ? `. Sin permiso para leer: ${resultado.negadas.join(", ")}` : "") };
 }
 
+/* Index: guarda una versión nueva solo cuando la publicada es distinta de la última guardada */
+const INDEX_GUARDADOS = 10;
+const revisandoIndex = new Set();
+async function huellaDe(texto) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n")));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function guardarIndexSiCambio(a, html, previos) {
+  if (revisandoIndex.has(a.id) || !/<(!doctype|html|head|body|script)/i.test(html)) return false;
+  revisandoIndex.add(a.id);
+  try {
+    const guardados = previos.filter(x => x.tipo === "index").sort((x, y) => y.creado - x.creado), ultimo = guardados[0];
+    const huella = await huellaDe(html);
+    if (ultimo) {
+      const anterior = ultimo.huella || await huellaDe(new TextDecoder().decode(await leerArchivo(a.id, ultimo)));
+      if (anterior === huella) return false;
+    }
+    await guardarArchivo(a.id, new TextEncoder().encode(html), { tipo: "index", nombre: "index.html", origen: "auto", detalle: "", huella });
+    // Nunca borra los que subiste ni el primero de todos, que es el original.
+    const original = guardados.at(-1);
+    for (const x of guardados.filter(x => x.origen === "auto" && x !== original).slice(INDEX_GUARDADOS - 1)) await borrarArchivo(x.ref, x);
+    return !!ultimo;
+  } finally { revisandoIndex.delete(a.id); }
+}
+// Al abrir Master App mira si alguna app cambió, como mucho cada 6 horas por app.
+async function revisarIndices() {
+  const cambiaron = [], destino = nube;
+  for (const { id } of apps.filter(automatica)) {
+    const a = apps.find(x => x.id === id), vistos = memoria.leer("indexVisto") || {};
+    if (!a || nube !== destino || fase !== "lista") continue;
+    if (Date.now() - (vistos[id] || 0) < 216e5) continue;
+    try {
+      const x = await fetch(a.url, { cache: "no-cache", credentials: "omit", signal: AbortSignal.timeout(20000) });
+      if (!x.ok) continue;
+      const html = await x.text(), previos = (await fsm.getDocs(colArchivos(id))).docs.map(d => ({ ...d.data(), id: d.id, ref: d.ref }));
+      if (nube !== destino) return;
+      if (await guardarIndexSiCambio(a, html, previos)) cambiaron.push(a.nombre);
+      memoria.guardar("indexVisto", { ...memoria.leer("indexVisto"), [id]: Date.now() });
+    } catch (e) { console.error(e); }
+  }
+  if (cambiaron.length) avisar(`Index nuevo guardado: ${cambiaron.join(", ")}`);
+}
 const pideClave = new Set();
 const pideCuenta = new Map();   // apps sin sesión, con las configuraciones encontradas
 async function hacerCopia(a, origen) {
@@ -1480,13 +1524,13 @@ async function hacerCopia(a, origen) {
   enCurso.add(a.id); intentos.set(a.id, Date.now()); pintar();
   try {
     if (!navigator.onLine) throw new Aviso("Sin internet. La copia se hará cuando vuelva la conexión.");
-    const url = new URL(a.url);
-    if (url.origin === location.origin && url.pathname.replace(/index\.html$/, "") === location.pathname.replace(/index\.html$/, "")) throw new Aviso("Esta es la dirección de Master App. Pon la URL de la aplicación que quieres copiar.");
     const destino = nube, col = colArchivos(a.id);
     const previos = (await fsm.getDocs(col)).docs.map(d => ({ ...d.data(), id: d.id, ref: d.ref })).sort((x, y) => y.creado - x.creado);
     const { html, texto, vivo } = await codigoDe(a, previos);
-    const mismo = mismoOrigen(a) && vivo;
-    const configs = configsDe(a, texto);
+    const propio = esMaster(a), mismo = mismoOrigen(a) && vivo && !propio;
+    // El index se guarda aunque después falle la copia JSON.
+    if (vivo) await guardarIndexSiCambio(a, html, previos);
+    const configs = propio ? [] : configsDe(a, texto);
     const cfg = mismo && configs.length ? await asegurarSesion(a, configs).catch(e => { console.error(e); return null; }) : null;
     // Sin sesión, una app con cuenta exportaría un archivo vacío.
     let faltaSesion = false;
@@ -1497,6 +1541,7 @@ async function hacerCopia(a, origen) {
     let r = { rutas: [] }, formato = "master", acceso = false, claveMala = false;
     try {
       if (mismo && !faltaSesion) r = await exportarDesdeApp(a, previos.find(x => x.tipo === "json" && x.formato !== "master")?.tamano, !!cfg, await accesos.leer(a.id));
+      if (propio) r = { json: JSON.stringify({ masterApp: 1, aplicaciones: apps.map(limpiar) }, null, 2), rutas: [] };
       if (r.json) formato = "app";
       acceso = r.acceso; claveMala = r.claveMala;
       if (!r.json) r = await leerDirecto(a, texto, r.rutas);
@@ -1518,8 +1563,7 @@ async function hacerCopia(a, origen) {
     const antes = previos.find(x => x.tipo === "json" && (x.formato || "app") === formato);
     const encogio = antes && bytes.length < antes.tamano / 2;
     await guardarArchivo(a.id, bytes, { tipo: "json", formato, nombre: `${nombreArchivo(a.nombre)}-${enDias(0)}.json`, origen,
-      detalle: (formato === "app" ? "Exportado por la propia app: sirve para restaurarla" : `Formato de Master App. ${r.detalle}`) + (encogio ? ". Ocupa menos de la mitad que la anterior: revísala" : "") });
-    if (vivo && !previos.some(x => x.tipo === "index")) await guardarArchivo(a.id, new TextEncoder().encode(html), { tipo: "index", nombre: "index.html", origen: "auto", detalle: "" });
+      detalle: (propio ? "Lista de tus aplicaciones: se restaura en Configuración, Catálogo" : formato === "app" ? "Exportado por la propia app: sirve para restaurarla" : `Formato de Master App. ${r.detalle}`) + (encogio ? ". Ocupa menos de la mitad que la anterior: revísala" : "") });
     const ahora = apps.find(x => x.id === a.id);
     await destino.actualizar(a.id, { ultimaCopia: Date.now(), ...(cfg ? { respaldo: { activo: ahora?.respaldo?.activo !== false, config: cfg } } : {}) });
     errores.delete(a.id);
@@ -1560,7 +1604,9 @@ function revisarCopias() {
   if (fase !== "lista" || !sincronizado || !navigator.onLine) return;
   if (!diasListos) { setTimeout(revisarCopias, 2000); return; }
   const toca = a => pendiente(a) && !(intentos.get(a.id) > Date.now() - 36e5);
-  if (apps.some(toca)) copiarVarias(toca, "auto").catch(console.error);
+  const copias = apps.some(toca) ? copiarVarias(toca, "auto") : Promise.resolve();
+  // Después de las copias, para no hacer dos cosas a la vez.
+  copias.catch(console.error).then(() => navigator.locks ? navigator.locks.request("masterapp-index", { ifAvailable: true }, l => l ? revisarIndices() : null) : revisarIndices()).catch(console.error);
 }
 setInterval(revisarCopias, 15 * 6e4);
 addEventListener("online", revisarCopias);
@@ -1626,7 +1672,7 @@ $("cp-config").onchange = prepararSesion;
 async function abrirCopia(a) {
   copiaDe = a.id;
   const texto = c => c ? "const firebaseConfig = " + JSON.stringify(c, null, 2) + ";" : "";
-  $("titulo-copia").textContent = "Cuenta de " + a.nombre;
+  $("titulo-copia").textContent = "Conexión a Firebase de " + a.nombre;
   $("cp-config").value = texto(a.respaldo?.config);
   $("cp-correo").value = usuario?.email || ""; $("cp-clave").value = "";
   falloCopia("");
@@ -1745,7 +1791,7 @@ function seccionArchivos(a) {
   return [
     titulo("Index original",
       !hayIndex && crear("p", { className: "suave", textContent: cargado ? "Guarda aquí el archivo index.html de esta app." : "Cargando…" }),
-      lista("index", x => `${cuando(x.creado)}, ${tamano(x.tamano)}`),
+      lista("index", x => `${x.origen === "auto" ? "Guardado automáticamente" : "Subido por ti"}, ${cuando(x.creado)}, ${tamano(x.tamano)}`),
       accion(hayIndex ? "Guardar otra versión" : "Guardar index", "su-index", () => elegirArchivo(a.id, "index"), hayIndex ? "" : "principal")),
     titulo("JSON para restaurar",
       !hayJson && crear("p", { className: "suave", textContent: cargado ? "Guarda aquí el JSON que exportas desde la app. Si la necesitas restaurar, lo descargas y lo cargas en ella." : "Cargando…" }),
@@ -1761,7 +1807,8 @@ function seccionArchivos(a) {
         ...(!nube_ ? [accion("Conectar Firebase", "ir-cx", () => ir("ajustes"))] : [
           !corriendo && accion("Copiar ahora", "co-ya", () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso")), "principal"),
           !corriendo && (pideClave.has(a.id) || accesos.tiene(a.id)) && accion(pideClave.has(a.id) ? "Guardar clave" : "Cambiar clave", "co-clave", () => abrirClave(a), pideClave.has(a.id) ? "principal" : ""),
-          !corriendo && (pideCuenta.has(a.id) || a.respaldo?.config) && accion(pideCuenta.has(a.id) ? "Conectar cuenta" : "Ver cuenta", "co-cfg", () => abrirCopia(a)),
+          !corriendo && (esMaster(a) ? accion("Conexión a Firebase", "co-cfg", () => ir("ajustes"))
+            : accion(pideCuenta.has(a.id) ? "Conectar cuenta" : "Conexión a Firebase", "co-cfg", () => abrirCopia(a))),
           !corriendo && accion(activa ? "Apagar" : "Encender", "co-on", () => { nube.actualizar(a.id, { respaldo: { ...a.respaldo, activo: !activa } }).catch(fallo); if (activa) errores.delete(a.id); })])))
   ];
 }
