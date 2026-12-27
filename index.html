@@ -157,8 +157,15 @@
 
   .taller { position: fixed; left: 0; top: 0; width: 390px; height: 780px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
   .respaldos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; }
-  .respaldo { padding: 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-  .respaldo h3 { font-size: 17px; overflow-wrap: anywhere; }
+  .plegable > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 13px 14px; color: var(--tinta); border-radius: 14px; }
+  .plegable > summary::-webkit-details-marker { display: none; }
+  .plegable > summary > div { flex: 1; min-width: 0; }
+  .plegable > summary p { font-size: 14px; font-weight: 400; color: var(--suave); line-height: 1.35; }
+  .plegable > summary p.falta { color: var(--ambar-t); }
+  .plegable > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -5px 5px 0 0; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+  .plegable[open] > summary::after { transform: rotate(225deg); margin-top: 5px; }
+  .plegable > .dentro { padding: 2px 14px 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .plegable h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
   .respaldo .pieza { display: grid; gap: 9px; border-top: 1px solid var(--linea); padding-top: 13px; }
   .respaldo .pieza p { font-size: 14px; color: var(--suave); overflow-wrap: anywhere; }
   .respaldo .pieza p.falta { color: var(--ambar-t); }
@@ -289,15 +296,27 @@
   <div class="vista" id="vista-respaldos" hidden>
     <h1>Respaldos</h1>
     <p class="suave" id="intro-respaldos">El index original y el JSON de cada app, listos para descargar.</p>
-    <section id="seccion-copias"><h2>Copias automáticas</h2>
-      <div class="tarjeta bloque">
-        <p class="suave">Dos veces por semana, Master App guarda una copia JSON de cada app. No tienes que configurar nada si están publicadas en la misma cuenta de GitHub. La copia se hace al abrir Master App ese día o, si no la abres, la próxima vez que entres.</p>
-        <div class="pareja">
-          <label>Primer día <select id="dia-0"></select></label>
-          <label>Segundo día <select id="dia-1"></select></label>
+    <form class="tarjeta bloque" id="form-cuentas" novalidate hidden>
+      <h2>Conecta tu cuenta una sola vez</h2>
+      <p class="suave" id="texto-cuentas"></p>
+      <label>Correo <input id="cu-correo" type="email" autocomplete="off" autocapitalize="none"></label>
+      <label>Contraseña de esas apps <input id="cu-clave" type="password" autocomplete="off"></label>
+      <p class="ayuda">La contraseña no se guarda. Si en alguna entras con Google o con otra clave, despliégala y toca «Conectar cuenta».</p>
+      <p class="fallo" id="fallo-cuentas" role="alert" hidden></p>
+      <button class="boton principal" type="submit" id="cu-entrar">Conectar y copiar</button>
+    </form>
+    <section id="seccion-copias">
+      <button class="boton principal" id="copiar-todas" type="button">Hacer todas las copias ahora</button>
+      <details class="tarjeta plegable">
+        <summary><div><h3>Días de la copia automática</h3><p id="resumen-dias"></p></div></summary>
+        <div class="dentro">
+          <p class="suave">Master App guarda sola una copia JSON de cada app estos dos días. Lo hace al abrir Master App o, si ese día no la abres, la próxima vez que entres.</p>
+          <div class="pareja">
+            <label>Primer día <select id="dia-0"></select></label>
+            <label>Segundo día <select id="dia-1"></select></label>
+          </div>
         </div>
-        <button class="boton" id="copiar-todas" type="button">Hacer todas las copias ahora</button>
-      </div>
+      </details>
     </section>
     <div id="lista-respaldos"></div>
   </div>
@@ -424,7 +443,7 @@
   <h2 id="titulo-copia"></h2>
   <form id="form-copia" novalidate>
     <div class="campos">
-      <p class="suave" id="cp-intro">Esta app está en otra dirección, así que Master App necesita entrar con tu cuenta para copiar sus datos.</p>
+      <p class="suave" id="cp-intro">Entra una sola vez con la cuenta que usas en esta app. Después la copia se hace sola, sin abrirla.</p>
       <label>firebaseConfig de esta app
         <textarea class="codigo" id="cp-config" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="const firebaseConfig = { ... };"></textarea>
       </label>
@@ -763,6 +782,7 @@ $("cambiar-config").onclick = () => {
 };
 $("cancelar-config").onclick = () => { cambiandoConfig = false; $("texto-config").value = ""; mostrarFallo("fallo-config", ""); pintar(); };
 $("desconectar").onclick = () => confirmar("¿Desconectar Firebase?", "Tus aplicaciones siguen guardadas en Firebase. Las verás de nuevo al conectar y entrar con la misma cuenta.", "Desconectar", async () => {
+  await olvidarCuentas();
   turno++;
   try { if (auth) await au.signOut(auth); } catch (e) { console.error(e); }
   await cerrarConexion();
@@ -803,7 +823,11 @@ $("form-acceso").addEventListener("submit", e => { e.preventDefault(); acceder((
 $("crear-cuenta").onclick = () => acceder(() => au.createUserWithEmailAndPassword(auth, correo(), $("clave").value));
 $("entrar-google").onclick = () => acceder(() => au.signInWithPopup(auth, new au.GoogleAuthProvider()));
 $("olvide").onclick = async () => { if (await acceder(() => au.sendPasswordResetEmail(auth, correo()))) avisar("Si el correo tiene cuenta, recibirá un enlace para cambiar la contraseña."); };
-$("salir").onclick = () => au.signOut(auth);
+$("salir").onclick = async () => {
+  $("salir").disabled = true;
+  try { await olvidarCuentas(); await au.signOut(auth); } catch (e) { fallo(e); }
+  $("salir").disabled = false;
+};
 
 /* ---------- Datos ---------- */
 const limpiar = a => Object.fromEntries(CAMPOS.map(c => [c, typeof a[c] === "string" ? a[c].trim() : ""]));
@@ -1084,7 +1108,7 @@ async function pulsar(x, est) {
   for (let i = 0; i < 24; i++) { await espera(250); if (est.json.length) { await espera(200); return est.json.at(-1); } }
   return null;
 }
-async function exportarDesdeApp(a, anterior) {
+async function exportarDesdeApp(a, anterior, conSesion) {
   const est = { json: [], rutas: new Set() }, m = abrirMarco();
   const vigia = setInterval(() => { try { const w = m.contentWindow; if (w.location.href !== "about:blank") prepararMarco(w, est); } catch { /* cambiando de página */ } }, 5);
   try {
@@ -1096,7 +1120,10 @@ async function exportarDesdeApp(a, anterior) {
     const w = () => m.contentWindow;
     try { void w().document.body; } catch { return { rutas: [] }; }
     const visible = x => x.getClientRects().length > 0;
-    if ([...w().document.querySelectorAll("input[type=password]")].some(visible)) return { rutas: [...est.rutas], acceso: true };
+    // Con sesión, la pantalla de acceso desaparece sola en unos segundos.
+    const cerrada = () => [...w().document.querySelectorAll("input[type=password]")].some(visible);
+    while (cerrada() && Date.now() - inicio < (conSesion ? 20000 : 7000)) await espera(500);
+    if (cerrada()) return { rutas: [...est.rutas], acceso: true };
     const probados = new Set();
     let elegido = null, json = null;
     const buscar = async () => {
@@ -1130,6 +1157,65 @@ async function exportarDesdeApp(a, anterior) {
     }
     return { json, rutas: [...est.rutas] };
   } finally { clearInterval(vigia); m.remove(); }
+}
+
+/* Sesión de cada app: Master App conserva la suya, así no hace falta abrir la app ni volver a entrar. */
+async function enTaller(tarea) {
+  const m = abrirMarco();
+  try {
+    const traer = new m.contentWindow.Function("u", "return import(u)");
+    return await tarea(...await Promise.all(["app", "auth"].map(x => traer(`${SDK}/firebase-${x}.js`))));
+  } finally { m.remove(); }
+}
+// Espera a que Firebase termine de escribir la sesión: quitar el marco antes cancelaría la escritura.
+const sesionEscrita = () => new Promise(bien => {
+  setTimeout(bien, 3000);
+  const p = indexedDB.open("firebaseLocalStorageDb");
+  p.onerror = p.onblocked = () => setTimeout(bien, 500);
+  p.onsuccess = () => {
+    const db = p.result, fin = () => { db.close(); bien(); };
+    try { const t = db.transaction("firebaseLocalStorage"); t.objectStore("firebaseLocalStorage").count(); t.oncomplete = t.onabort = fin; } catch { fin(); }
+  };
+});
+// La sesión con el nombre normal de Firebase es la que usa la propia app.
+const conSesionDeApp = (cfg, tarea) => enTaller(async (ap, au_) => {
+  const app = ap.initializeApp(cfg), suya = au_.getAuth(app);
+  try { await suya.authStateReady(); return await tarea(suya, au_); } finally { await sesionEscrita(); await ap.deleteApp(app); }
+});
+const prestadas = () => memoria.leer("prestadas") || {};
+async function devolverSesion(id) {
+  const p = prestadas(), x = p[id];
+  if (!x) return;
+  await conSesionDeApp(x.cfg, async (suya, au_) => { if (suya.currentUser?.uid === x.uid) await au_.signOut(suya); });
+  delete p[id]; memoria.guardar("prestadas", p);
+}
+async function asegurarSesion(a, configs) {
+  for (const cfg of configs) {
+    const c = await conexionApp(a.id, cfg), mia = c.auth.currentUser;
+    const estado = await conSesionDeApp(cfg, async (suya, au_) => {
+      const u = suya.currentUser;
+      if (u) {
+        if (u.uid === mia?.uid) return "propia";
+        await c.m.updateCurrentUser(c.auth, u);   // la recuerda para las próximas copias
+        return "nueva";
+      }
+      if (!mia) return "";
+      // La app está cerrada: se le presta la sesión mientras dura la copia.
+      memoria.guardar("prestadas", { ...prestadas(), [a.id]: { cfg, uid: mia.uid } });
+      await au_.updateCurrentUser(suya, mia);
+      return "prestada";
+    });
+    if (estado === "nueva") await soltarConexion(a.id);   // se vuelve a cargar limpia desde el navegador
+    if (estado) return cfg;
+  }
+  return null;
+}
+async function olvidarCuentas() {
+  await Promise.race([espera(6000), Promise.allSettled(apps.filter(a => a.respaldo?.config).map(async a => {
+    const c = await conexionApp(a.id, a.respaldo.config);
+    if (c.auth.currentUser) await c.m.signOut(c.auth);
+    await soltarConexion(a.id);
+  }))]);
 }
 
 /* Paso 2: leer los datos directamente */
@@ -1300,7 +1386,7 @@ async function leerDirecto(a, texto, aprendidas) {
     detalle: [...(resultado?.leidas || []), nLocal && `guardado en el navegador: ${nLocal}`].filter(Boolean).join(", ") + (resultado?.negadas.length ? `. Sin permiso para leer: ${resultado.negadas.join(", ")}` : "") };
 }
 
-const pideCuenta = new Set();
+const pideCuenta = new Map();   // apps sin sesión, con las configuraciones encontradas
 async function hacerCopia(a, origen) {
   if (enCurso.has(a.id)) return false;
   enCurso.add(a.id); intentos.set(a.id, Date.now()); pintar();
@@ -1312,14 +1398,26 @@ async function hacerCopia(a, origen) {
     const previos = (await fsm.getDocs(col)).docs.map(d => ({ ...d.data(), id: d.id, ref: d.ref })).sort((x, y) => y.creado - x.creado);
     const { html, texto, vivo } = await codigoDe(a, previos);
     const mismo = mismoOrigen(a) && vivo;
-    let r = mismo ? await exportarDesdeApp(a, previos.find(x => x.tipo === "json" && x.formato !== "master")?.tamano) : { rutas: [] };
-    const formato = r.json ? "app" : "master", acceso = r.acceso;
-    if (!r.json) r = await leerDirecto(a, texto, r.rutas);
+    const configs = configsDe(a, texto);
+    const cfg = mismo && configs.length ? await asegurarSesion(a, configs).catch(e => { console.error(e); return null; }) : null;
+    // Sin sesión, una app con cuenta exportaría un archivo vacío.
+    let faltaSesion = false;
+    if (mismo && configs.length && !cfg && /onAuthStateChanged|signInWith/.test(texto)) {
+      const local = Object.values(clavesLocales(texto)).filter(v => !/apiKey/.test(v)).join("").length;
+      faltaSesion = local < 300 && !previos.some(x => x.tipo === "json" && x.formato === "app");
+    }
+    let r = { rutas: [] }, formato = "master", acceso = false;
+    try {
+      if (mismo && !faltaSesion) r = await exportarDesdeApp(a, previos.find(x => x.tipo === "json" && x.formato !== "master")?.tamano, !!cfg);
+      if (r.json) formato = "app";
+      acceso = r.acceso;
+      if (!r.json) r = await leerDirecto(a, texto, r.rutas);
+    } finally { await devolverSesion(a.id).catch(console.error); }
     pideCuenta.delete(a.id);
     if (!r.json) {
       if (!texto) throw new Aviso("No se pudo abrir la app desde su URL. Revisa que la dirección sea correcta.");
-      if (mismo && (acceso || r.sinSesion)) throw new Aviso("Abre esta app en este mismo navegador, inicia sesión una vez y vuelve a tocar «Copiar ahora».");
-      if (!mismo) { pideCuenta.add(a.id); throw new Aviso("Esta app está en otra dirección. Conecta su cuenta una sola vez para poder copiarla."); }
+      if (r.sinSesion || (!mismo && !configs.length)) { pideCuenta.set(a.id, configs); throw new Aviso("Conecta tu cuenta de esta app una sola vez. Después se copia sola."); }
+      if (acceso) throw new Aviso("Esta app pide una clave propia al abrirla y Master App no puede pasarla. Guarda su JSON a mano.");
       throw new Aviso(r.hayConfig ? "La app no tiene un botón para exportar JSON y no se encontraron sus datos en Firebase." : "No se encontró un botón para exportar JSON ni datos que copiar en esta app.");
     }
     if (destino !== nube || !nube) throw new Aviso("La sesión cambió antes de terminar la copia.");
@@ -1329,7 +1427,8 @@ async function hacerCopia(a, origen) {
     await guardarArchivo(a.id, bytes, { tipo: "json", formato, nombre: `${nombreArchivo(a.nombre)}-${enDias(0)}.json`, origen,
       detalle: (formato === "app" ? "Exportado por la propia app: sirve para restaurarla" : `Formato de Master App. ${r.detalle}`) + (encogio ? ". Ocupa menos de la mitad que la anterior: revísala" : "") });
     if (vivo && !previos.some(x => x.tipo === "index")) await guardarArchivo(a.id, new TextEncoder().encode(html), { tipo: "index", nombre: "index.html", origen: "auto", detalle: "" });
-    await destino.actualizar(a.id, { ultimaCopia: Date.now() });
+    const ahora = apps.find(x => x.id === a.id);
+    await destino.actualizar(a.id, { ultimaCopia: Date.now(), ...(cfg ? { respaldo: { activo: ahora?.respaldo?.activo !== false, config: cfg } } : {}) });
     errores.delete(a.id);
     // Si la copia salió sospechosamente pequeña, no se borra ninguna anterior.
     if (!encogio) for (const x of previos.filter(x => x.tipo === "json" && x.origen !== "subida").slice(COPIAS_GUARDADAS - 1)) await borrarArchivo(x.ref, x);
@@ -1352,6 +1451,7 @@ const automatica = a => a.respaldo?.activo !== false;   // todas, salvo las que 
 const pendiente = a => automatica(a) && (a.ultimaCopia || 0) < diaCopia(-1).getTime();
 async function copiarVarias(filtro, origen) {
   const tarea = async () => {
+    for (const id of Object.keys(prestadas())) if (!enCurso.has(id)) await devolverSesion(id).catch(console.error);
     let bien = 0, mal = 0;
     for (const { id } of apps.filter(filtro)) {
       const a = apps.find(x => x.id === id);
@@ -1361,7 +1461,7 @@ async function copiarVarias(filtro, origen) {
     if (bien || mal) avisar((bien ? `${bien} ${bien === 1 ? "copia guardada" : "copias guardadas"}` : "No se guardaron copias") + (mal ? `. ${mal} con problemas: revisa la campana.` : ""));
   };
   // Evita que dos pestañas hagan la misma copia.
-  if (navigator.locks) await navigator.locks.request("masterapp-copias", { ifAvailable: true }, l => l ? tarea() : null); else await tarea();
+  if (navigator.locks) await navigator.locks.request("masterapp-copias", { ifAvailable: origen === "auto" }, l => l ? tarea() : null); else await tarea();
 }
 function revisarCopias() {
   if (fase !== "lista" || !sincronizado || !navigator.onLine) return;
@@ -1445,6 +1545,32 @@ async function abrirCopia(a) {
   }
   if (copiaDe === a.id) prepararSesion();
 }
+$("form-cuentas").addEventListener("submit", async e => {
+  e.preventDefault(); mostrarFallo("fallo-cuentas", "");
+  const correo_ = $("cu-correo").value.trim(), clave = $("cu-clave").value;
+  if (!correo_ || !clave) { mostrarFallo("fallo-cuentas", "Escribe el correo y la contraseña."); return; }
+  $("cu-entrar").disabled = true; $("cu-entrar").textContent = "Conectando…";
+  const listas = new Set(), malas = [];
+  for (const [id, configs] of [...pideCuenta]) {
+    const a = apps.find(x => x.id === id);
+    if (!a) { pideCuenta.delete(id); continue; }
+    let motivo = "Falta su firebaseConfig: despliégala y toca «Conectar cuenta».";
+    for (const cfg of configs) {
+      try {
+        const c = await conexionApp(id, cfg);
+        await c.m.signInWithEmailAndPassword(c.auth, correo_, clave);
+        await nube.actualizar(id, { respaldo: { activo: true, config: cfg } });
+        pideCuenta.delete(id); errores.delete(id); listas.add(id); break;
+      } catch (error) { console.error(error); motivo = ERRORES[error.code] || "No se pudo entrar."; }
+    }
+    if (!listas.has(id)) malas.push(`${a.nombre}: ${motivo}`);
+  }
+  $("cu-entrar").disabled = false; $("cu-entrar").textContent = "Conectar y copiar";
+  if (!malas.length) $("cu-clave").value = "";
+  mostrarFallo("fallo-cuentas", malas.join(" "));
+  pintar();
+  if (listas.size) { avisar(`${listas.size === 1 ? "Cuenta conectada" : listas.size + " cuentas conectadas"}. Haciendo las copias…`); copiarVarias(x => listas.has(x.id), "manual").catch(fallo); }
+});
 async function accederCopia(accion) {
   falloCopia("");
   if (!conCopia) return;
@@ -1516,11 +1642,17 @@ function seccionArchivos(a) {
       crear("div", { className: "botones" },
         ...(!nube_ ? [accion("Conectar Firebase", "ir-cx", () => ir("ajustes"))] : [
           !corriendo && accion("Copiar ahora", "co-ya", () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso")), "principal"),
-          pideCuenta.has(a.id) && accion("Conectar cuenta", "co-cfg", () => abrirCopia(a)),
+          !corriendo && (pideCuenta.has(a.id) || a.respaldo?.config) && accion(pideCuenta.has(a.id) ? "Conectar cuenta" : "Ver cuenta", "co-cfg", () => abrirCopia(a)),
           !corriendo && accion(activa ? "Apagar" : "Encender", "co-on", () => { nube.actualizar(a.id, { respaldo: { ...a.respaldo, activo: !activa } }).catch(fallo); if (activa) errores.delete(a.id); })])))
   ];
 }
+const desplegadas = new Set(memoria.leer("desplegadas") || []);
 function pintarRespaldos() {
+  const faltan = fase === "lista" ? apps.filter(a => pideCuenta.has(a.id)) : [];
+  $("form-cuentas").hidden = !faltan.length;
+  $("texto-cuentas").textContent = `${faltan.map(a => a.nombre).join(", ")}. Después se ${faltan.length === 1 ? "copia sola, sin abrirla" : "copian solas, sin abrirlas"}.`;
+  if (!$("cu-correo").value && document.activeElement !== $("cu-correo")) $("cu-correo").value = usuario?.email || "";
+  $("resumen-dias").textContent = dias.map(d => DIAS[d]).join(" y ").replace(/^./, x => x.toUpperCase());
   $("seccion-copias").hidden = fase !== "lista" || !apps.length;
   $("dia-0").value = dias[0]; $("dia-1").value = dias[1];
   $("copiar-todas").disabled = enCurso.size > 0;
@@ -1541,10 +1673,21 @@ function pintarRespaldos() {
           crear("button", { className: "boton" + (x ? "" : " principal"), type: "button", foco: `r-${tipo}-${a.id}`, ariaLabel: `Guardar ${t} de ${a.nombre}`, textContent: "Guardar " + (tipo === "json" ? "JSON" : "index"), onclick: () => elegirArchivo(a.id, tipo) }),
           x && crear("button", { className: "boton", type: "button", foco: `d-${tipo}-${a.id}`, ariaLabel: `Descargar ${t} de ${a.nombre}`, textContent: "Descargar", onclick: () => bajarArchivo(a.id, x) })));
     };
-    return crear("article", { className: "tarjeta respaldo" },
-      crear("div", { className: "cabecera" }, icono(a), crear("div", {}, crear("h3", { textContent: a.nombre }))),
-      ...(error ? [crear("p", { className: "fallo", textContent: error }), accion("Ir a Configuración", "ir-" + a.id, () => ir("ajustes"))]
-        : [pieza("index", "Index original"), pieza("json", "JSON para restaurar"), accion("Versiones y copia automática", "v-" + a.id, () => ir("app/" + a.id), "plano")]));
+    const ultimo = lista.find(y => y.tipo === "json"), hayIndex = lista.some(y => y.tipo === "index");
+    const corriendo = enCurso.has(a.id), problema_ = errores.get(a.id);
+    const [resumen, atencion] = corriendo ? ["Haciendo la copia…"] : pideCuenta.has(a.id) ? ["Falta conectar tu cuenta", 1] : error || problema_ ? ["La copia tuvo un problema", 1]
+      : !listo ? ["Cargando…"] : !ultimo ? ["Falta el JSON", 1] : !hayIndex ? ["Falta el index", 1] : ["Última copia: " + new Date(ultimo.creado).toLocaleDateString("es-CO", { day: "numeric", month: "long" })];
+    const cabeza = crear("summary", { foco: "pl-" + a.id, onclick: () => {
+      desplegadas.has(a.id) ? desplegadas.delete(a.id) : desplegadas.add(a.id);
+      memoria.guardar("desplegadas", [...desplegadas]);
+    } }, icono(a), crear("div", {}, crear("h3", { textContent: a.nombre }), crear("p", { className: atencion ? "falta" : "", textContent: resumen })));
+    return crear("details", { className: "tarjeta plegable respaldo", open: desplegadas.has(a.id) }, cabeza, crear("div", { className: "dentro" },
+      ...(error ? [crear("p", { className: "fallo", textContent: error }), accion("Ir a Configuración", "ir-" + a.id, () => ir("ajustes"))] : [
+        problema_ && !corriendo && crear("p", { className: "fallo", textContent: problema_ }),
+        fase === "lista" && !corriendo && crear("div", { className: "botones" },
+          accion("Copiar ahora", "ya-" + a.id, () => hacerCopia(a, "manual").then(ok => avisar(ok ? "Copia JSON guardada" : errores.get(a.id) || "La copia ya está en curso"))),
+          pideCuenta.has(a.id) && accion("Conectar cuenta", "cc-" + a.id, () => abrirCopia(a), "principal")),
+        pieza("index", "Index original"), pieza("json", "JSON para restaurar"), accion("Versiones y copia automática", "v-" + a.id, () => ir("app/" + a.id), "plano")])));
   })));
 }
 
